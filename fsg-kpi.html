@@ -1193,7 +1193,7 @@ html[data-theme=dark] .ogcaution{background:#3a1f1f;border-color:#E7413E88}html[
   <div class="ovtitle dstitle" data-scr="org" id="orgTitle"></div>
   <h2 class="sec" data-scr="org">조직 운영 현황 <small id="orgTopSub"></small><span class="ovtools"><button type="button" class="dsbtn" id="orgAllBtn"></button></span></h2>
   <section class="ovkpi c4" id="orgKpi" data-scr="org" aria-label="조직 핵심 지표: 담당 장비, 1인당 담당 장비, 1인당 처리 건수, 장비 100대당 처리 건수"></section>
-  <section class="ovcard" data-scr="org" style="margin-top:14px" aria-labelledby="ogTblT"><h3 id="ogTblT">조직별 운영 현황 <span class="ovchip none">단위: 처리 건수(KPI)</span> <span class="ovsub">팀을 누르면 사무소로 나뉘고, 누른 팀·사무소의 상세를 아래 「상세 분석」에서 봅니다</span></h3>
+  <section class="ovcard" data-scr="org" style="margin-top:14px" aria-labelledby="ogTblT"><h3 id="ogTblT">조직별 운영 현황 <span class="ovchip none">단위: 처리 건수(KPI)</span> <span class="ovsub">CENTRAL·SOUTH 는 사무소별로 함께 보이고, 누른 팀·사무소의 상세를 아래 「상세 분석」에서 봅니다</span></h3>
     <div class="ovtw" id="ogTbl"></div><p class="ovnote dshint">표는 옆으로 밀어서 모든 열을 볼 수 있습니다.</p><p class="ovnote" id="ogNote"></p></section>
   <section class="ovcard" data-scr="org" style="margin-top:14px" aria-labelledby="ogScT"><h3 id="ogScT">담당 장비 × 업무량 (1인당) <span class="ovsub">점 = 사무소 또는 팀 · 위치 = FSG 평균 비율선과의 차이 · 크기 = 비교 인원 · 색 = 품질 목표 달성 · 부하 판정용 아님</span></h3>
     <div class="ogsctl"><span class="ovseg" id="ogScU" role="group" aria-label="점 단위"></span><span class="ovseg" id="ogScQ" role="group" aria-label="사분면 기준선"></span><span class="ovseg" id="ogScY" role="group" aria-label="세로축"></span><span class="ovseg" id="ogScC" role="group" aria-label="점 색 기준"></span></div>
@@ -5755,32 +5755,33 @@ function dsBars(rows,o){
   const X=v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100)).toFixed(1), st=v=>o.state?o.state(v):{st:'',chip:''};
   const body=rows.map(r=>{ const v=r.v, s=v==null?{st:'',chip:''}:st(v);
     const tag=o.pick?'button':'div';
-    return `<${tag}${o.pick?' type="button"':''} class="ovhb st${o.type==='dot'?' dot':''}${o.pick?' pick':''}${r.off?' off':''}${r.sel?' sel':''}"${o.pick&&r.k?` data-k="${esc(r.k)}" aria-pressed="${!!r.sel}"`:''}${o.pick&&r.kids?` aria-expanded="${!!r.open}"`:''}${r.title?` title="${esc(r.title)}"`:''}><span class="ovhn">${r.html||esc(r.n)}${r.sub?` <small>${esc(r.sub)}</small>`:''}</span><span class="ovht">${v==null?'':o.type==='dot'?`<i class="${s.st}" style="left:${X(v)}%"></i>`:`<i style="width:${Math.max(1,+X(v))}%"></i>`}${ref!=null?`<u style="left:${X(ref)}%"></u>`:''}</span><span class="ovhv">${f(v)}${s.chip?`<em class="${s.st}">${s.chip}</em>`:''}</span></${tag}>`; }).join('');
+    return `<${tag}${o.pick?' type="button"':''} class="ovhb st${o.type==='dot'?' dot':''}${o.pick?' pick':''}${r.off?' off':''}${r.sel?' sel':''}"${o.pick&&r.k?` data-k="${esc(r.k)}" aria-pressed="${!!r.sel}"`:''}${r.title?` title="${esc(r.title)}"`:''}><span class="ovhn">${r.html||esc(r.n)}${r.sub?` <small>${esc(r.sub)}</small>`:''}</span><span class="ovht">${v==null?'':o.type==='dot'?`<i class="${s.st}" style="left:${X(v)}%"></i>`:`<i style="width:${Math.max(1,+X(v))}%"></i>`}${ref!=null?`<u style="left:${X(ref)}%"></u>`:''}</span><span class="ovhv">${f(v)}${s.chip?`<em class="${s.st}">${s.chip}</em>`:''}</span></${tag}>`; }).join('');
   const note=[ref!=null?`점선 = ${o.refLab||'기준'} ${f(ref)}`:'', o.type==='dot'?`축 범위 ${f(lo)} ~ ${f(hi)} (0에서 시작하지 않음)`:'막대는 0에서 시작'].filter(Boolean).join(' · ');
   return body+`<p class="ovnote">${note}${o.extra?' · '+o.extra:''}</p>`;
 }
 /* 팀·사무소 트리 (2026-11-12 사용자 요청: 팀과 사무소가 함께 보이고, 팀을 누르면 사무소로 나뉜다)
-   팀 4개를 먼저 보이고 사무소가 둘 이상인 팀(CENTRAL·SOUTH)은 누르면 사무소 행이 펼쳐진다. 펼침·선택 상태는 화면 공통이고 펼침은 기기에 기억한다 */
+   2026-12-01 사용자 요청: CENTRAL(대전·광주)·SOUTH(부산·대구) 사무소 행은 접지 않고 늘 보인다 — 팀을 누르면 선택만 바뀐다
+   팀 4개를 먼저 보이고 사무소가 둘 이상인 팀(CENTRAL·SOUTH)은 사무소 행을 늘 함께 보인다(2026-12-01). 펼침·선택 상태는 화면 공통이고 펼침은 기기에 기억한다 */
 const ORG={m:'per',mix:(()=>{ try{ return localStorage.getItem('fsg-kpi-orgmix')==='hr'?'hr':'cnt'; }catch(e){ return 'cnt'; } })(),sel:'',open:new Set((()=>{ try{ return JSON.parse(localStorage.getItem('fsg-kpi-orgopen')||'[]'); }catch(e){ return []; } })())};
 const orgParent=k=>(PROD&&PROD.team_parent&&PROD.team_parent[k])||k;
 const orgKids=t=>PROD_UNITS.filter(u=>u!==t&&orgParent(u)===t);
 function orgSaveOpen(){ try{ localStorage.setItem('fsg-kpi-orgopen',JSON.stringify([...ORG.open])); }catch(e){} }
 function orgTree(){ const T=orgRows('team'), O=orgRows('office'), out=[];
-  T.forEach(t=>{ const kids=O.filter(o=>o.team===t.k&&o.k!==t.k); t.kids=kids.length; t.open=kids.length>0&&ORG.open.has(t.k); t.sel=ORG.sel===t.k; out.push(t);
+  T.forEach(t=>{ const kids=O.filter(o=>o.team===t.k&&o.k!==t.k); t.kids=kids.length; t.open=kids.length>0; t.sel=ORG.sel===t.k; out.push(t);
     if(t.open) kids.forEach(o=>{ o.off=true; o.sel=ORG.sel===o.k; out.push(o); }); });
   return out; }
 /* 팀을 누르면 선택 + 사무소로 펼침(다시 누르면 접고 선택 해제), 사무소를 누르면 그 사무소 선택(다시 누르면 팀 선택으로) */
 function orgPick(k){ const parent=orgParent(k), isTeam=parent===k;
-  if(isTeam){ if(ORG.sel===k){ ORG.sel=''; ORG.open.delete(k); } else { ORG.sel=k; if(orgKids(k).length) ORG.open.add(k); } }
+  if(isTeam) ORG.sel=(ORG.sel===k?'':k);
   else ORG.sel=(ORG.sel===k?parent:k);
   orgSaveOpen(); $('fTeam').value=ORG.sel?orgParent(ORG.sel):'';
   const st=window.__prodState; if(st&&ORG.sel) st.team=ORG.sel;
   rerender(); }
 function orgAll(open){ ORG.open=new Set(open?TEAMS.filter(t=>orgKids(t).length):[]); orgSaveOpen(); rerender(); }
 function orgSync(){ const ft=$('fTeam').value||''; if(orgParent(ORG.sel)!==ft) ORG.sel=ft; }
-const orgName=r=>(r.off?'':`<b class="dstw" aria-hidden="true">${r.kids?(r.open?'▾':'▸'):''}</b>`)+(r.off?'└ ':'')+esc(r.n);
+const orgName=r=>(r.off?'└ ':'')+esc(r.n);
 function orgWire(root){ if(!root) return; root.querySelectorAll('[data-k]').forEach(el=>{ el.onclick=()=>orgPick(el.dataset.k); if(el.tagName==='TR'){ el.tabIndex=0; el.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); orgPick(el.dataset.k); } }; } }); }
-function orgAllBtn(id){ const b=$(id); if(!b) return; const all=TEAMS.filter(t=>orgKids(t).length), on=all.length&&all.every(t=>ORG.open.has(t)); b.textContent=on?'사무소 모두 접기':'사무소 모두 펼치기'; b.setAttribute('aria-pressed',on?'true':'false'); b.onclick=()=>orgAll(!on); }
+function orgAllBtn(id){ const b=$(id); if(!b) return; b.hidden=true; return; const all=TEAMS.filter(t=>orgKids(t).length), on=all.length&&all.every(t=>ORG.open.has(t)); b.textContent=on?'사무소 모두 접기':'사무소 모두 펼치기'; b.setAttribute('aria-pressed',on?'true':'false'); b.onclick=()=>orgAll(!on); }
 const ORG_M=[{k:'all',n:'인원',u:'명',d:0,type:'bar'},{k:'eq',n:'담당 장비',u:'대',d:0,type:'bar',eq:1},{k:'cnt',n:'처리 건수',u:'건',d:0,type:'bar'},{k:'avgm',n:'건당 평균 시간',u:'분',d:0,type:'bar'},{k:'per',n:'1인당 처리 건수',u:'건',d:1,type:'bar',avg:'per'},{k:'hr',n:'작업 시간',u:'시간',d:0,type:'bar'},{k:'hrh',n:'1인당 작업 시간',u:'시간',d:1,type:'bar',avg:'hrh'},
   {k:'eqh',n:'1인당 담당 장비',u:'대',d:1,type:'bar',eq:1},{k:'e100',n:'장비 100대당 처리 건수',u:'건',d:1,type:'bar',eq:1},{k:'w',n:'1인당 가중 업무량',u:'점',d:1,type:'dot',avg:'w'},
   {k:'ftfr',n:'FTFR',u:'%',d:1,type:'dot',t:'ftfr'},{k:'rev',n:'재방문율',u:'%',d:1,type:'dot',t:'rev'},{k:'mttr',n:'MTTR',u:'분',d:1,type:'dot',t:'mttr'}];
@@ -5812,7 +5813,7 @@ function renderOrgTop(p,team,pp,prov,scope){
   const dv=r=>r.per==null||avg.per==null?'-':(Math.abs(r.per-avg.per)<0.05?'0.0':(r.per>avg.per?'+':'−')+Math.abs(r.per-avg.per).toFixed(1));
   $('ogTbl').innerHTML=`<table class="ovtab dsfull ogtab"><thead><tr>${H.map(h=>`<th><span class="dsth">${h}</span></th>`).join('')}</tr></thead><tbody>
     <tr class="tgt"><td>목표</td><td>-</td>${PROD.eq?'<td>-</td><td>-</td>':''}<td>-</td><td>-</td><td>-</td><td>-</td>${PROD.eq?'<td>-</td>':''}<td>-</td><td>100 기준</td><td>${TARGET_FTFR} 이상</td><td>${TARGET_REV} 이하</td><td>${TARGET_MTTR} 이하</td><td>-</td></tr>
-    ${rows.map(r=>`<tr class="row${r.off?' ovoff':''}${r.sel?' sel':''}" data-k="${esc(r.k)}"${r.kids?` aria-expanded="${r.open}"`:''}><td>${orgName(r)}</td><td>${r.all} <span class="ovsub">(${r.hc})</span></td>${PROD.eq?`<td>${f0(r.eq)}</td><td>${f1(r.eqh)}</td>`:''}<td>${r.cnt==null?'-':fmt(r.cnt)}</td><td>${f0(r.avgm)}</td><td>${f1(r.per)}</td><td>${dv(r)}</td>${PROD.eq?`<td>${f1(r.e100)}</td>`:''}<td>${f1(r.w)}</td><td>${f1(r.gi)}</td>${cell(r.ftfr,'ftfr')}${cell(r.rev,'rev')}${cell(r.mttr,'mttr')}<td>${fmt(r.nRep)}${r.nRep<10?'<span class="ovtag">표본 적음</span>':''}</td></tr>`).join('')}
+    ${rows.map(r=>`<tr class="row${r.off?' ovoff':''}${r.sel?' sel':''}" data-k="${esc(r.k)}"><td>${orgName(r)}</td><td>${r.all} <span class="ovsub">(${r.hc})</span></td>${PROD.eq?`<td>${f0(r.eq)}</td><td>${f1(r.eqh)}</td>`:''}<td>${r.cnt==null?'-':fmt(r.cnt)}</td><td>${f0(r.avgm)}</td><td>${f1(r.per)}</td><td>${dv(r)}</td>${PROD.eq?`<td>${f1(r.e100)}</td>`:''}<td>${f1(r.w)}</td><td>${f1(r.gi)}</td>${cell(r.ftfr,'ftfr')}${cell(r.rev,'rev')}${cell(r.mttr,'mttr')}<td>${fmt(r.nRep)}${r.nRep<10?'<span class="ovtag">표본 적음</span>':''}</td></tr>`).join('')}
     <tr class="tgt"><td>FSG</td><td>${F.all} <span class="ovsub">(${F.hc})</span></td>${PROD.eq?`<td>${f0(F.eq)}</td><td>${f1(F.eqh)}</td>`:''}<td>${fmt(F.cnt)}</td><td>${f0(F.avgm)}</td><td>${f1(F.per)}</td><td>기준</td>${PROD.eq?`<td>${f1(F.e100)}</td>`:''}<td>${f1(avg.w)}</td><td>100.0</td><td>-</td><td>-</td><td>-</td><td>-</td></tr></tbody></table>`;
   staffCols($('ogTbl')); orgWire($('ogTbl')); ogCols();
   $('ogNote').innerHTML='담당 장비·장비 100대당 건수는 「담당기관 관리표」 현재 시점 기준이라 지난 기간의 장비 수와 다를 수 있고, 장비·건수 합계에는 팀장이 맡은 기관·방문도 들어갑니다(1인당 장비는 팀장 제외). 재방문율·FTFR 은 그 조직에 배정된 거래처의 평균이며, 고장 수리 표본이 10건 미만이면 비율이 크게 흔들립니다. 건당 평균 시간 = 작업 시간 ÷ 시간이 기록된 건수(CRM 시작~종료 0~500분, 이동 시간 제외)이며 MTTR 은 그중 고장 수리만 본 값입니다. 팀·사무소마다 인원과 맡은 거래처가 달라 순위로 읽지 않습니다.';
@@ -5970,9 +5971,9 @@ function renderProTop(p,team,pp,prov,scope,cur,prv){
           scales:{x:axis({grid:{display:false},ticks:{color:css('--text'),maxRotation:0,autoSkip:false,callback:function(v,i,a){return (a.length-1-i)%2===0?this.getLabelForValue(v):'';}}}),y:axis({beginAtZero:true,ticks:{precision:0,color:css('--text')}})}}}); } }
   /* 사무소별 예방 서비스 — PROD 사무소 건수(인정 건수). PM 비중는 FSG 값 대비 도트 플롯 */
   { orgSync(); const R=orgTree(), TT=R.filter(r=>!r.off), tp=TT.reduce((a,r)=>a+r.pm,0), tr=TT.reduce((a,r)=>a+r.rep,0), fsg=(tp+tr)?tp/(tp+tr)*100:null;
-    $('proOgSub').textContent=`${p.label} · 수행한 조직 기준 · 팀을 누르면 사무소로 나뉩니다`; orgAllBtn('proAllBtn');
+    $('proOgSub').textContent=`${p.label} · 수행한 조직 기준 · CENTRAL·SOUTH 는 사무소별로 함께 보임`; orgAllBtn('proAllBtn');
     $('proOgBars').innerHTML=dsBars(R.map(r=>({n:r.n,html:orgName(r),k:r.k,off:r.off,sel:r.sel,kids:r.kids,open:r.open,sub:r.all+'명',v:r.pidx,title:`PM ${fmt(r.pm)}건 ÷ (PM ${fmt(r.pm)} + 고장 수리 ${fmt(r.rep)})`})),{pick:true,unit:'%',dec:1,type:'dot',ref:fsg,refLab:'FSG 전체',extra:'PM 비중(목표 없음)'});
-    $('proOgTbl').innerHTML=`<table class="ovtab dsfull"><thead><tr>${['팀 · 사무소','인원','PM (건)','고장 수리 (건)','PM 비중 (%)','FSG 대비'].map(h=>`<th><span class="dsth">${h}</span></th>`).join('')}</tr></thead><tbody>${R.map(r=>`<tr class="row${r.off?' ovoff':''}${r.sel?' sel':''}" data-k="${esc(r.k)}"${r.kids?` aria-expanded="${r.open}"`:''}><td>${orgName(r)}</td><td>${r.all}</td><td>${fmt(r.pm)}</td><td>${fmt(r.rep)}</td><td>${r.pidx==null?'-':r.pidx.toFixed(1)}</td><td>${r.pidx==null||fsg==null?'-':(Math.abs(r.pidx-fsg)<0.05?'0.0':(r.pidx>fsg?'+':'−')+Math.abs(r.pidx-fsg).toFixed(1))+'%p'}</td></tr>`).join('')}
+    $('proOgTbl').innerHTML=`<table class="ovtab dsfull"><thead><tr>${['팀 · 사무소','인원','PM (건)','고장 수리 (건)','PM 비중 (%)','FSG 대비'].map(h=>`<th><span class="dsth">${h}</span></th>`).join('')}</tr></thead><tbody>${R.map(r=>`<tr class="row${r.off?' ovoff':''}${r.sel?' sel':''}" data-k="${esc(r.k)}"><td>${orgName(r)}</td><td>${r.all}</td><td>${fmt(r.pm)}</td><td>${fmt(r.rep)}</td><td>${r.pidx==null?'-':r.pidx.toFixed(1)}</td><td>${r.pidx==null||fsg==null?'-':(Math.abs(r.pidx-fsg)<0.05?'0.0':(r.pidx>fsg?'+':'−')+Math.abs(r.pidx-fsg).toFixed(1))+'%p'}</td></tr>`).join('')}
       <tr class="tgt"><td>FSG 전체</td><td>${TT.reduce((a,r)=>a+r.all,0)}</td><td>${fmt(tp)}</td><td>${fmt(tr)}</td><td>${fsg==null?'-':fsg.toFixed(1)}</td><td>기준</td></tr></tbody></table>`;
     orgWire($('proOgBars')); orgWire($('proOgTbl')); }
   $('chrSub').textContent='최근 12개월 · '+scope;
