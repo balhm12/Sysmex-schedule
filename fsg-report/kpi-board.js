@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * FS그룹 서비스 현황 — 월간 사이니지 한 장(PPTX + 300dpi PNG) 자동 생성 (2026-12-03)
+ * FS그룹 서비스 현황 — 월간 사이니지 한 장(PPTX + 600dpi PNG) 자동 생성 (2026-12-03)
  * ─────────────────────────────────────────────────────────────
  * 월간보고 엔진 결과(report-data_YYYY-MM.json)에서 숫자를 바로 읽어, 2026-10월분으로 확정한 양식
  * (스킬 fsg-kpi-board-poster)과 같은 게시물을 만든다. 좌표·색·문구는 그 양식 그대로다.
@@ -9,7 +9,7 @@
  *
  *   --photos  팀장 사진 폴더(Drive 「FSG 인물사진」을 내려받은 것). 「<팀장 이름>.jpg」를 찾아 흰 배경 기준으로 자동으로 자른다.
  *             「WEST.jpg」처럼 팀 이름 파일이 있으면 이미 자른 사진으로 보고 그대로 쓴다. 없으면 빈 원 + 경고.
- *   --png     LibreOffice(soffice)·pdftoppm 이 있으면 PDF·300dpi PNG·미리보기 JPG 도 만든다.
+ *   --png     LibreOffice(soffice)·pdftoppm 이 있으면 PDF·600dpi PNG(4500×6500)·미리보기 JPG 도 만든다. --dpi 로 바꿀 수 있다(150~1200).
  *
  * 지키는 것
  *  · 숫자 계산은 엔진(report-data.js)이 원본 — 여기서는 옮기기만 한다.
@@ -49,7 +49,12 @@ function buildBoardData(rd, leads) {
   for (const f of ['ftfr', 'revisitRate', 'mttr', 'repairCount', 'pmCount']) if (typeof k[f] !== 'number') throw new Error('report-data 에 kpi.' + f + ' 가 없습니다');
   // 고객을 찾아간 서비스 — 순서 고정: 정기 점검 · 고장 수리 · 설치 · 평가·Calibration
   const ib = rd.installBlock || null;
-  const install = ib && ib.detail && Array.isArray(ib.detail.rows) ? ib.detail.rows.length : null;   // 그 달 설치·이전설치 일정 수(캘린더·CRM 대조 결과)
+  /* 설치 = 그 달 CRM 설치 기관 수(월간보고 설치 현황 표 「전체 · 합계」의 기관 수, 신규 + 이전설치) — 2026-12-03 사용자 결정.
+     설치 일정 표(detail.rows)는 PC 폴더의 설치 캘린더 파일이 오래되면 그 달 일정이 빠진다(11월: 10-26 판 → 10건, CRM 22건). 표가 없을 때만 일정 수로 대신한다 */
+  const sm = ib && ib.summary, ci = sm && Array.isArray(sm.head) ? sm.head.indexOf('기관 수') : -1;
+  const sumRow = ci >= 0 && Array.isArray(sm.mat) ? sm.mat.find(r => r[0] === '전체' && r[1] === '합계') : null;
+  const install = sumRow && typeof sumRow[ci] === 'number' ? sumRow[ci] : (ib && ib.detail && Array.isArray(ib.detail.rows) ? ib.detail.rows.length : null);
+  const installFromRows = !sumRow && install != null;
   const evalRow = (((rd.repairDrivers || {}).calCompare || {}).evalMonthRows || []).find(r => r[0] === key);
   const evalN = evalRow ? evalRow[1] : 0, calN = ((rd.caseAnalysis || {}).calTeams || {}).total || 0;
   const work = [['정기 점검', k.pmCount], ['고장 수리', k.repairCount], ['설치', install], ['평가·Calibration', evalN + calN]];
@@ -77,6 +82,7 @@ function buildBoardData(rd, leads) {
   const monthEnd = `${year}-${String(month).padStart(2, '0')}-${last}`;
   const draft = !crm || crm <= monthEnd;   // 그 달이 끝나기 전 자료면 확정 전
   const warn = [];
+  if (installFromRows) warn.push('CRM 설치 표(installBlock.summary)가 없어 설치는 설치 일정 수로 셌습니다 — 설치 캘린더 파일이 그 달 것인지 확인하세요.');
   if (install == null) warn.push('설치 건수가 없습니다(installBlock — 설치 캘린더·Serial 파일이 필요). 0건으로 두지 않고 「-」로 표시합니다.');
   if (draft) warn.push(`CRM 추출일(${crm || '알 수 없음'})이 ${month}월 말일 이전이라 「확정 전」으로 표시합니다 — 월 마감 뒤 다시 만드세요.`);
   TEAMS.forEach(t => { if (!(leads || {})[t]) warn.push(t + ' 팀장 이름을 ROSTER 에서 찾지 못했습니다.'); });
@@ -203,7 +209,9 @@ async function render(B, opt) {
   return opt.out;
 }
 
-function toPng(pptx, outDir) {
+/* PNG 해상도 — 2026-12-03 사용자 요청으로 300 → 600dpi(4500×6500). 사진은 원본(534×800)이 작아 400px 로 자른 그대로 */
+const DPI = 600;
+function toPng(pptx, outDir, dpi) {
   const has = c => { try { cp.execFileSync('which', [c], { stdio: 'ignore' }); return true; } catch (e) { return false; } };
   if (!has('soffice') || !has('pdftoppm')) return { skipped: 'LibreOffice(soffice)·pdftoppm 이 없어 PNG 는 건너뜀 — PowerPoint 에서 「파일 › 내보내기 › PNG」로도 됩니다' };
   // 맑은 고딕이 없는 곳(리눅스·Colab)에서는 나눔고딕으로 그린다 — 다른 한글 글꼴로 바뀌면 글자 폭이 넓어 줄이 넘친다(fonts-nanum 필요)
@@ -217,7 +225,7 @@ function toPng(pptx, outDir) {
   }
   cp.execFileSync('soffice', ['--headless', '--convert-to', 'pdf', '--outdir', outDir, pptx], { stdio: 'ignore', timeout: 180000, env });
   const pdf = pptx.replace(/\.pptx$/, '.pdf'), stem = pptx.replace(/\.pptx$/, '');
-  cp.execFileSync('pdftoppm', ['-png', '-r', '300', '-singlefile', pdf, stem]);
+  cp.execFileSync('pdftoppm', ['-png', '-r', String(dpi || DPI), '-singlefile', pdf, stem]);
   cp.execFileSync('pdftoppm', ['-jpeg', '-r', '110', '-singlefile', pdf, stem + '_preview']);
   return { pdf, png: stem + '.png', preview: stem + '_preview.jpg' };
 }
@@ -241,7 +249,7 @@ async function main() {
   if (B.missTeams.length) console.log(`  미달 팀: ${B.missTeams.join(', ')} — 게시 전에 그 팀장에게 미리 공유하세요`);
   if (Object.keys(photos).length) console.log('  사진을 자른 결과(얼굴이 원 가운데·이름과 맞는지)를 미리보기로 꼭 확인하세요');
   B.warn.forEach(w => console.log('⚠ ' + w));
-  if (o.png) { const r = toPng(out, outDir); console.log(r.skipped ? '  ' + r.skipped : `  PNG 300dpi: ${r.png}\n  미리보기: ${r.preview}`); }
+  if (o.png) { const dpi = Math.min(1200, Math.max(150, +o.dpi || DPI)), r = toPng(out, outDir, dpi); console.log(r.skipped ? '  ' + r.skipped : `  PNG ${dpi}dpi(${Math.round(7.5 * dpi)}×${Math.round(1040 / 96 * dpi)}): ${r.png}\n  미리보기: ${r.preview}`); }
 }
 
 module.exports = { buildBoardData, rosterLeads, cropFace, feelFtfr, feelRev, feelMttr, render };
