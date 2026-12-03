@@ -105,6 +105,29 @@ node fsg-report/voc-summary.js --period 2026-09 [--out 폴더] [--keywords 친�
 ```
 바탕화면 아이콘이 `report-data` 뒤에 이어서 실행해 같은 json에 `satisfaction`으로 합쳐 넣는다(실패해도 나머지는 정상). 시험은 합성 데이터로 했고, **실제 Firebase 읽기는 PC에서 처음 실행할 때 확인한다.**
 
+## 사이니지 「FS그룹 서비스 현황」 한 장 (`kpi-board.js`, 2026-12-03)
+
+월간보고 데이터(`report-data_YYYY-MM.json`)에서 숫자를 바로 읽어, 2026-10월분으로 확정한 사이니지 양식(A4 세로 한 장, 스킬 `fsg-kpi-board-poster`)을 PPTX로 만든다. **Colab 은 4-1) 칸이 자동으로 만들어 같은 Drive 폴더에 올린다**(PPTX · 300dpi PNG · 미리보기 JPG).
+
+```bash
+node fsg-report/kpi-board.js --json out/report-data_2026-11.json --out out --photos "FSG 인물사진 폴더" --png
+```
+
+| 게시물 칸 | report-data |
+|---|---|
+| FTFR·재방문율·MTTR | `kpi.ftfr` · `kpi.revisitRate` · `kpi.mttr` (MTTR 은 분 단위 반올림, 달성 판정은 원래 값) |
+| 연속 달성 | `kpiTrend` 를 최근 달부터 — 세 목표(FTFR≥90·재방문율≤15·MTTR≤120) 모두 달성한 달 수. 놓친 달이면 「3가지 중 N가지 달성」 |
+| 정기 점검 · 고장 수리 | `kpi.pmCount` · `kpi.repairCount` |
+| 설치 | `installBlock.detail.rows` 수(그 달 설치·이전설치 일정) — 설치 캘린더가 없으면 「-」 |
+| 평가·Calibration | `repairDrivers.calCompare.evalMonthRows`(그 달) + `caseAnalysis.calTeams.total` |
+| 팀 카드 | `kpi.teams`, 팀장 이름 = `fsg-kpi.html` ROSTER 의 「팀장」 |
+
+- 사진: `--photos` 폴더에서 「팀장 이름.jpg」를 찾아 흰 배경 기준으로 자동으로 자른다(머리 행마다 가장 긴 인물 구간의 가운데 — 어깨가 기운 사진에도 맞음). 「WEST.jpg」처럼 팀 이름 파일이 있으면 이미 자른 사진으로 보고 그대로 쓴다. **미리보기로 얼굴·이름을 꼭 확인**.
+- CRM 추출일이 그 달 말일 이전이면 「확정 전」을 붙인다 — 월 마감 뒤 다시 만든다.
+- 미달 팀은 출력 끝에 적는다 — 게시 전에 그 팀장에게 미리 공유.
+- PNG 는 LibreOffice·pdftoppm 이 있을 때만(리눅스·Colab 은 `fonts-nanum` 을 깔면 맑은 고딕 대신 나눔고딕으로 그린다). Windows 는 PPTX 를 PowerPoint 로 열어 「파일 › 내보내기 › PNG」로도 된다.
+- 시험: `tests/test_kpi_board.js`(합성 숫자·합성 사진).
+
 ## 월간 덱 자동 채움 (`deck/fill_deck.py`)
 `report-data_<기간>.json`과 **전월 확정 덱(베이스)** 을 넣으면 확정 12장 덱의 숫자·표·차트를 한 번에 바꾼다(python-pptx 필요, PC가 아니라 Claude 쪽에서 돌린다).
 ```

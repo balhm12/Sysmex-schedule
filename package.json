@@ -6,7 +6,9 @@
     "test": "for f in tests/*.js; do node \"$f\" || exit 1; done"
   },
   "devDependencies": {
+    "jpeg-js": "^0.4.4",
     "jsdom": "^24.0.0",
+    "pptxgenjs": "^4.0.1",
     "targaryen": "^3.1.0",
     "xlsx": "^0.18.5"
   }
