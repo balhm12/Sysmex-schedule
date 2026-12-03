@@ -3373,6 +3373,7 @@ function diagnoseCrmSource() {
  *   ※ 이 입구는 **배포된 버전의 코드**로 돈다 — 여기를 고치면 「배포 관리 › 수정 › 새 버전」으로
  *     다시 배포해야 반영된다(그 전까지는 10분 주기 트리거가 처리한다).
  *
+ * 2026-12-03 추가: 사이니지(`kpi_board_YYYYMM.pptx`·`.png`, PC 가 kpi-board.js 로 만든 것)도 같은 「FSG_report_out/<YYYY-MM>」 폴더로 받는다.
  * 2026-10-27 추가: CRM 파일뿐 아니라 보고 데이터(`report-data_<기간>.json`, `검산_<기간>.xlsx`)도 받는다 — 내 드라이브 「FSG_report_out/<기간>」 폴더에
  *   저장(없으면 만든다). 프로젝트(채팅)가 Drive 커넥터로 읽거나 사용자가 내려받아 올린다. 같은 이름은 최신 것으로 바뀐다(이전 것은 휴지통).
  * 최초 1회: ① 메뉴 「CRM 업로드 입구: 토큰 새로 만들기」 → 화면에 한 번만 보이는 토큰을 PC 설정(setup.bat)에 붙여넣는다.
@@ -3381,7 +3382,8 @@ function diagnoseCrmSource() {
  * 보안: 주소를 아는 것만으로는 아무것도 못 한다 — 64자리 무작위 토큰이 맞아야 하고, 약속_활동·Serial No 의 .xlsx 만 받으며,
  *       파일은 CRM_원본 폴더에만 저장한다(다른 폴더·다른 이름·덮어쓰기 불가). 토큰은 스크립트 속성에만 있고 코드·로그에 남기지 않는다.
  *       끄려면 「배포 관리」에서 배포를 보관처리하거나 토큰 속성(UPLOAD_TOKEN)을 지운다. */
-const UPLOAD_ = { MAX_BYTES: 45 * 1024 * 1024, MIN_TOKEN: 24, XLSX: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+const UPLOAD_ = { MAX_BYTES: 45 * 1024 * 1024, MIN_TOKEN: 24, XLSX: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  MIME: { json: 'application/json', png: 'image/png', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' } };
 function uploadTokenEq_(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 function uploadReply_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function uploadHex_(bytes) { return bytes.map(b => ((b < 0 ? b + 256 : b)).toString(16).padStart(2, '0')).join(''); }
@@ -3417,9 +3419,10 @@ function uploadCore_(req) {
   const props = PropertiesService.getScriptProperties(), want = props.getProperty('UPLOAD_TOKEN') || '';
   if (want.length < UPLOAD_.MIN_TOKEN || !uploadTokenEq_(String(req.token || ''), want)) { Utilities.sleep(1500); return { ok: false, error: '인증 실패' }; }   // 무차별 대입을 늦춘다
   const name = String(req.name || '');
-  const rep = /^(report-data_(\d{4}-\d{2})\.json|검산_(\d{4}-\d{2})\.xlsx)$/.exec(name);   // 보고 데이터: 기간이 이름에 있는 두 가지뿐
+  // 보고 데이터: 기간이 이름에 있는 것뿐 — report-data·검산, 사이니지(kpi_board_YYYYMM.pptx/png, 2026-12-03)
+  const rep = /^(?:report-data_(\d{4}-\d{2})\.json|검산_(\d{4}-\d{2})\.xlsx|kpi_board_(\d{4})(\d{2})\.(?:pptx|png))$/.exec(name);
   const isCrm = !!name && name === name.trim() && !/[\\\/:*?"<>|]/.test(name) && /\.xlsx$/i.test(name) && /(약속_활동|serial)/i.test(name);
-  if (!rep && !isCrm) return { ok: false, error: '허용되지 않는 파일 이름입니다 (약속_활동·Serial No 의 .xlsx, report-data_YYYY-MM.json, 검산_YYYY-MM.xlsx 만)' };
+  if (!rep && !isCrm) return { ok: false, error: '허용되지 않는 파일 이름입니다 (약속_활동·Serial No 의 .xlsx, report-data_YYYY-MM.json, 검산_YYYY-MM.xlsx, kpi_board_YYYYMM.pptx·png 만)' };
   let bytes; try { bytes = Utilities.base64Decode(String(req.b64 || '')); } catch (e) { return { ok: false, error: '파일 내용을 읽을 수 없습니다' }; }
   if (!bytes.length) return { ok: false, error: '빈 파일입니다' };
   if (bytes.length > UPLOAD_.MAX_BYTES) return { ok: false, error: '파일이 너무 큽니다(최대 45MB)' };
@@ -3427,7 +3430,7 @@ function uploadCore_(req) {
   const sha = uploadHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes));
   if (String(req.sha256 || '') !== sha) return { ok: false, error: '파일이 손상되었습니다(체크섬 불일치)' };
   let folder;
-  if (rep) { try { folder = uploadReportFolder_(rep[2] || rep[3]); } catch (e) { return { ok: false, error: '보고 데이터 폴더를 만들 수 없습니다: ' + e.message }; } }
+  if (rep) { try { folder = uploadReportFolder_(rep[1] || rep[2] || (rep[3] + '-' + rep[4])); } catch (e) { return { ok: false, error: '보고 데이터 폴더를 만들 수 없습니다: ' + e.message }; } }
   else { const fr = crmFindFolder_(); if (fr.error) return { ok: false, error: fr.error }; if (fr.none) return { ok: false, error: fr.none }; folder = fr.folder; }
   const same = folder.getFilesByName(name);
   let replaced = 0;
@@ -3436,7 +3439,7 @@ function uploadCore_(req) {
     if (String(f.getDescription() || '').indexOf('sha256:' + sha) === 0) return { ok: true, dup: true, id: f.getId() };   // 같은 파일이 이미 있음 — 집계할 것이 없다
     f.setTrashed(true); replaced++;   // 같은 이름인데 내용이 다르면 이전 것은 휴지통으로(복구 가능)
   }
-  const file = folder.createFile(Utilities.newBlob(bytes, /\.json$/.test(name) ? 'application/json' : UPLOAD_.XLSX, name));
+  const file = folder.createFile(Utilities.newBlob(bytes, UPLOAD_.MIME[(/\.(\w+)$/.exec(name) || [])[1]] || UPLOAD_.XLSX, name));
   file.setDescription('sha256:' + sha + ' · PC 업로드 ' + crmNowStr_());
   props.setProperty('UPLOAD_LAST', JSON.stringify({ at: crmNowStr_(), name: name, size: bytes.length }));
   // 활동 파일만 집계를 예약한다 (Serial No 는 KPI 대시보드용, 보고 데이터는 집계와 무관)

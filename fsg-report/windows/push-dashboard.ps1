@@ -1,6 +1,6 @@
 ﻿# FSG 대시보드 올리기 — 다운로드 폴더(또는 설정한 폴더)의 최신 CRM 파일을 대시보드에 올린다
 # 처음 한 번 setup.ps1(또는 setup.bat)을 실행해 두면, 이후에는 바탕화면 아이콘을 더블클릭하면 된다.
-param([switch]$DryRun, [switch]$NoGit, [switch]$NoOpen, [switch]$AllowOlder, [switch]$NoReport, [switch]$NoDrive, [string]$Period = '')
+param([switch]$DryRun, [switch]$NoGit, [switch]$NoOpen, [switch]$AllowOlder, [switch]$NoReport, [switch]$NoDrive, [switch]$NoBoard, [string]$Period = '')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -16,6 +16,48 @@ function Read-Secret([string]$label) {   # 저장하지 않는 PC: 올릴 때마
     $ss = Read-Host $label -AsSecureString
     $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss)
     try { return [Runtime.InteropServices.Marshal]::PtrToStringAuto($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+}
+
+# 사이니지 팀장 사진 폴더 — 설정(photos) → CRM 폴더 안 → Google Drive(PC용) 「내 드라이브」 순서로 찾는다. 없으면 빈 값(사진 자리는 빈 원)
+function Find-PhotoDir($cfg) {
+    $c = @()
+    if ($cfg.PSObject.Properties['photos'] -and $cfg.photos) { $c += [string]$cfg.photos }
+    $c += (Join-Path $cfg.folder 'FSG 인물사진')
+    foreach ($d in @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue)) {
+        foreach ($my in @('내 드라이브', 'My Drive')) { $c += (Join-Path (Join-Path $d.Root $my) 'FSG 인물사진') }
+    }
+    foreach ($p in $c) { if ($p -and (Test-Path -LiteralPath $p -PathType Container)) { return $p } }
+    return ''
+}
+
+# 사이니지 부품(pptxgenjs·jpeg-js, 2026-12-03 추가)이 없으면 처음 한 번 npm install — 그 전에 설치한 PC 는 git pull 만으로는 생기지 않는다
+function Ensure-BoardModules {
+    if ((Test-Path -LiteralPath 'node_modules\pptxgenjs') -and (Test-Path -LiteralPath 'node_modules\jpeg-js')) { return $true }
+    Write-Host '사이니지 부품을 처음 한 번 설치합니다(npm install, 1~2분)...' -ForegroundColor Cyan
+    $npm = ''
+    $nc = Get-Command node -ErrorAction SilentlyContinue
+    if ($nc) { $cand = Join-Path (Split-Path -Parent $nc.Source) 'npm.cmd'; if (Test-Path -LiteralPath $cand) { $npm = $cand } }
+    if (-not $npm) { $c = Get-Command npm.cmd -ErrorAction SilentlyContinue; if ($c) { $npm = $c.Source } }
+    if (-not $npm) { return $false }
+    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { & $npm install --no-audit --no-fund --loglevel=error | Out-Host } catch {}   # Out-Host: 함수 결과(true/false)에 npm 출력이 섞이지 않게 finally { $ErrorActionPreference = $prev }
+    return ((Test-Path -LiteralPath 'node_modules\pptxgenjs') -and (Test-Path -LiteralPath 'node_modules\jpeg-js'))
+}
+
+# 사이니지 PPTX → 300dpi PNG(2250×3250). PowerPoint 가 맑은 고딕으로 그리므로 화면과 같다. PowerPoint 가 없으면 $false
+function Export-BoardPng([string]$pptx, [string]$png) {
+    $app = $null; $pres = $null; $wasOpen = $false
+    try {
+        $app = New-Object -ComObject PowerPoint.Application
+        $wasOpen = $app.Presentations.Count -gt 0   # 이미 쓰던 PowerPoint 는 닫지 않는다
+        $pres = $app.Presentations.Open($pptx, -1, 0, 0)   # 읽기 전용 · 창 없이
+        $pres.Slides.Item(1).Export($png, 'PNG', 2250, 3250)
+        return (Test-Path -LiteralPath $png)
+    } catch { return $false }
+    finally {
+        if ($pres) { try { $pres.Close() } catch {} }
+        if ($app) { try { if (-not $wasOpen) { $app.Quit() } } catch {}; try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($app) } catch {} }
+    }
 }
 
 try {
@@ -64,6 +106,7 @@ try {
     $rc = $LASTEXITCODE
     if ($rc -ne 0) { throw "올리기에 실패했습니다(종료 코드 $rc). 위 메시지를 확인하세요." }
 
+    $boardFiles = @()
     # 같은 파일로 월간·분기 보고서 데이터도 만든다(Colab 없이, 수 초). 실패해도 대시보드 올리기는 이미 끝난 상태다.
     if (-not $NoReport -and -not $DryRun) {
         $per = $Period
@@ -77,6 +120,27 @@ try {
             # 고객 만족도(VOC 대시보드) 월 집계도 같은 json 에 합쳐 넣는다 — 실패해도 나머지는 정상
             & node 'fsg-report/voc-summary.js' '--period' $per '--out' $outDir
             if ($LASTEXITCODE -ne 0) { Write-Host '만족도 집계는 건너뜀(보고 데이터는 정상). 위 메시지를 확인하세요.' -ForegroundColor Yellow }
+            # 사이니지 「FS그룹 서비스 현황」 한 장(PPTX + 300dpi PNG) — 같은 report-data 에서 바로. 실패해도 나머지는 정상
+            if (-not $NoBoard -and -not (Ensure-BoardModules)) { Write-Host '사이니지 부품을 설치하지 못해 사이니지는 건너뜀 — 인터넷 연결을 확인하거나 bootstrap 한 줄 명령(README)을 다시 실행하세요.' -ForegroundColor Yellow }
+            elseif (-not $NoBoard) {
+                $stem = Join-Path $outDir ('kpi_board_' + $per.Replace('-', ''))
+                $isNew = -not (Test-Path -LiteralPath "$stem.pptx")
+                $bArgs = @('fsg-report/kpi-board.js', '--json', (Join-Path $outDir "report-data_$per.json"), '--out', $outDir)
+                $photoDir = ''; try { $photoDir = Find-PhotoDir $cfg } catch {}   # 드라이브를 못 읽어도 사진 없이 진행
+                if ($photoDir) { $bArgs += '--photos'; $bArgs += $photoDir } else { Write-Host "팀장 사진 폴더가 없어 사진 자리는 비워 둡니다 — 「$($cfg.folder)\FSG 인물사진」에 「<팀장 이름>.jpg」를 넣어 두면 다음부터 들어갑니다." -ForegroundColor Yellow }
+                Write-Host ''
+                Write-Host '사이니지를 만듭니다...' -ForegroundColor Cyan
+                & node @bArgs
+                if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath "$stem.pptx")) {
+                    $boardFiles += "$stem.pptx"
+                    if (Export-BoardPng "$stem.pptx" "$stem.png") { $boardFiles += "$stem.png"; Write-Host "사이니지 PNG(300dpi): $stem.png" -ForegroundColor Green }
+                    else { Write-Host 'PowerPoint 가 없어 PNG 는 건너뜀 — PPTX 를 열어 「파일 › 내보내기 › PNG」로 만들 수 있습니다.' -ForegroundColor Yellow }
+                    # 그 달 처음 만들었을 때만 열어 본다(사진 자르기·숫자 확인). 같은 달에 다시 올릴 때는 열지 않는다
+                    if ($isNew -and -not $NoOpen) { $view = "$stem.png"; if (-not (Test-Path -LiteralPath $view)) { $view = "$stem.pptx" }; Start-Process $view }
+                } else {
+                    Write-Host '사이니지 만들기는 건너뜀(보고 데이터는 정상). 위 메시지를 확인하세요.' -ForegroundColor Yellow
+                }
+            }
             Write-Host '보고서를 만들 때 report-data 파일(과 검산 xlsx)을 Claude에 올리세요. 다른 기간(분기 등)은 README의 report-data 명령을 쓰세요.'
         } else {
             Write-Host '보고서 데이터 만들기는 실패했습니다(대시보드 올리기는 정상 완료). 위 메시지를 확인하세요.' -ForegroundColor Yellow
@@ -106,6 +170,13 @@ try {
         & node @upArgs
         if ($LASTEXITCODE -eq 0) { $driveDone = $true }
         else { Write-Host 'Drive 업로드는 실패했습니다(대시보드 올리기는 정상 완료). 아래에서 열리는 Drive 폴더에 파일을 직접 끌어다 놓으세요.' -ForegroundColor Yellow }
+        # 사이니지는 따로 올린다 — 받는 쪽(Apps Script)을 새 버전으로 배포하기 전이면 이것만 실패하고 위 결과에는 영향이 없다
+        if ($boardFiles.Count -gt 0) {
+            $bUp = @('fsg-report/upload-drive.js'); foreach ($f in $boardFiles) { $bUp += '--file'; $bUp += $f }
+            & node @bUp
+            if ($LASTEXITCODE -eq 0) { Write-Host "사이니지도 Drive 「FSG_report_out/$per」 폴더에 올렸습니다." -ForegroundColor Green }
+            else { Write-Host "사이니지 Drive 올리기는 건너뜀 — 「허용되지 않는 파일 이름」이면 만족도 Apps Script 를 「배포 관리 › 수정 › 새 버전」으로 다시 배포하세요. 파일은 $outDir 에 있습니다." -ForegroundColor Yellow }
+        }
     }
 
     if (-not $DryRun) {
