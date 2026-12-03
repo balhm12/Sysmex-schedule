@@ -75,7 +75,7 @@ Colab 연결이 불안하거나 Drive 데스크톱 앱을 못 쓰는 PC용이다
 - 활동 파일이 8일 넘게 오래됐으면 "그래도 올릴까요?"를 묻는다. 모르고 예전 파일을 올리는 일을 막는다.
 - **이미 올라간 것보다 오래된 파일은 올리지 않는다.** 올리기 전에 대시보드에 올라가 있는 활동 파일 이름(파일명 날짜, 같은 날이면 AM/PM 시각)과 비교해, 올리려는 파일이 더 오래됐으면 "예전 데이터로 덮어쓰지 않으려고 올리지 않았습니다"로 멈춘다. PC를 번갈아 쓰면 한쪽 다운로드 폴더에 예전 파일이 남아 있기 쉬워서다. 일부러 되돌릴 때만 `node fsg-report/push-dashboard.js --dir 폴더 --allow-older`(또는 `push-dashboard.ps1 -AllowOlder`). 대시보드에 올라가 있는 파일은 올리기 시작할 때 화면에 함께 나온다.
 - **직원용 자료도 같이 올린다(2026-11-18).** 올리기가 끝나면 일반 직원 화면이 쓰는 이름 없는 사본(`kpi-dashboard/staff`)을 같은 실행에서 다시 만든다(`buildStaff`, `staff-core.js` = `fsg-kpi.html` 에서 글자 그대로 추출). 2026-11-19부터 팀·사무소 1인당 가중 업무량의 월 합계도 같이 계산해 넣어 이 단계가 몇 초 더 걸린다. 접근 코드 외에 따로 넣을 값은 없고, 실패해도 대시보드 올리기는 끝난 것이다(창에 「직원용 자료는 갱신하지 못했습니다」가 나오면 대시보드 `?admin` → 관리자 로그인 → 「직원용 자료 다시 만들기」). 끄려면 `--no-staff`. PC 프로그램이 예전 것이면 이 단계가 없으니 `bootstrap.ps1` 로 한 번 갱신한다.
-- **같은 파일로 보고서 데이터도 만든다(Colab 불필요).** 아이콘을 누르면 대시보드에 올린 뒤 이어서 `report-data.js`가 **지난달** 기준으로 `report-data_<기간>.json`과 `검산_<기간>.xlsx`를 `<CRM 파일 폴더>\FSG_report_out\`에 만든다(수 초). 설치 현황(4장)까지 넣으려면 `시스템설치_공유캘린더_YYYYMMDD.xlsx`도 같은 폴더에 두면 된다(없으면 4장만 빠진다). 다른 기간(분기 등)은 `push-dashboard.ps1 -Period FY2026Q2`, 안 만들려면 `-NoReport`. 보고서 데이터 만들기가 실패해도 대시보드 올리기는 이미 끝난 상태이고, 화면에 그렇게 안내한다.
+- **같은 파일로 보고서 데이터도 만든다(Colab 불필요).** 아이콘을 누르면 대시보드에 올린 뒤 이어서 `report-data.js`가 **지난달** 기준으로 `report-data_<기간>.json`과 `검산_<기간>.xlsx`를 `<CRM 파일 폴더>\FSG_report_out\`에 만든다(수 초). 설치 현황(4장)까지 넣으려면 `시스템설치_공유캘린더_YYYYMMDD.xlsx`도 같은 폴더에 두면 된다(없으면 4장만 빠진다). 다른 기간(분기 등)은 `push-dashboard.ps1 -Period FY2026Q2`, 안 만들려면 `-NoReport`. 보고서 데이터 만들기가 실패해도 대시보드 올리기는 이미 끝난 상태이고, 화면에 그렇게 안내한다. 이어서 **사이니지 한 장**도 만든다(아래 「사이니지」, 끄려면 `-NoBoard`).
 - **자산대장(Serial)도 같은 규칙.** 다운로드 폴더의 Serial 이 대시보드에 올라가 있는 것보다 오래됐으면 활동 파일만 올리고 자산대장은 기존 자료를 유지한다(화면에 안내). 새 Serial 을 내려받으면 다음 올리기 때 함께 올라간다. `--allow-older` 면 함께 덮어쓴다.
 - **회사 보안 프로그램이 HTTPS를 검사하는 PC**(브라우저는 되는데 "오류: fetch failed"): Node 는 Windows 인증서 저장소의 회사 인증서를 기본으로 모른다. `push-dashboard.js` 가 시작할 때 시스템 인증서를 자동으로 더해 믿는다(**Node 22.19 이상**). 그래도 안 되면 오류 문장 뒤에 원인 코드(예: `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`)가 함께 나온다.
 - **Node 업데이트(git·Node 없는 PC)**: PowerShell 에 `(irm https://raw.githubusercontent.com/balhm12/Sysmex-schedule/main/fsg-report/windows/bootstrap.ps1).TrimStart([char]0xFEFF) | iex` 한 줄을 붙여 넣으면 엔진 코드를 최신으로 덮어쓰고, 같이 깔린 설치 불필요 Node(`tools\node`)가 22.19 미만이면 22.22.2 로 올린다(체크섬 확인). 설정·저장한 코드는 건드리지 않는다. (다시 실행해도 안전하다.)
@@ -109,6 +109,11 @@ node fsg-report/voc-summary.js --period 2026-09 [--out 폴더] [--keywords 친�
 
 월간보고 데이터(`report-data_YYYY-MM.json`)에서 숫자를 바로 읽어, 2026-10월분으로 확정한 사이니지 양식(A4 세로 한 장, 스킬 `fsg-kpi-board-poster`)을 PPTX로 만든다. **Colab 은 4-1) 칸이 자동으로 만들어 같은 Drive 폴더에 올린다**(PPTX · 300dpi PNG · 미리보기 JPG).
 
+**PC 바탕화면 「FSG 대시보드 올리기」도 만든다(2026-12-03).** 지난달 `report-data` 를 만든 뒤 이어서 `kpi_board_YYYYMM.pptx` 를 `<CRM 파일 폴더>\FSG_report_out\` 에 만들고, PowerPoint 가 있으면 300dpi PNG(2250×3250, 맑은 고딕 그대로)도 내보낸 뒤 Drive 「FSG_report_out/<YYYY-MM>」로 올린다. 그 달 처음 만들 때만 PNG 를 열어 보여 준다(사진·숫자 확인용). 끄려면 `push-dashboard.ps1 -NoBoard`.
+- 팀장 사진 폴더는 설정의 `photos` → `<CRM 파일 폴더>\FSG 인물사진` → Google Drive(PC용) 「내 드라이브\FSG 인물사진」 순서로 찾는다. 없으면 사진 자리를 비우고 안내한다.
+- #144 전에 설치한 PC 는 부품(pptxgenjs·jpeg-js)이 없으므로 처음 한 번 `npm install` 을 자동으로 돌린다(1~2분).
+- Drive 로는 따로 올려서, 받는 쪽(만족도 Apps Script `uploadCore_`)이 아직 예전 버전이어도 CRM·보고 데이터 올리기에는 영향이 없다. 「허용되지 않는 파일 이름」이 나오면 그 Apps Script 를 「배포 관리 › 수정 › 새 버전」으로 다시 배포한다(`VOC_DEPLOYMENT_ID` 가 업로드 웹 앱과 같은 배포면 머지 때 자동).
+
 ```bash
 node fsg-report/kpi-board.js --json out/report-data_2026-11.json --out out --photos "FSG 인물사진 폴더" --png
 ```
@@ -126,7 +131,7 @@ node fsg-report/kpi-board.js --json out/report-data_2026-11.json --out out --pho
 - CRM 추출일이 그 달 말일 이전이면 「확정 전」을 붙인다 — 월 마감 뒤 다시 만든다.
 - 미달 팀은 출력 끝에 적는다 — 게시 전에 그 팀장에게 미리 공유.
 - PNG 는 LibreOffice·pdftoppm 이 있을 때만(리눅스·Colab 은 `fonts-nanum` 을 깔면 맑은 고딕 대신 나눔고딕으로 그린다). Windows 는 PPTX 를 PowerPoint 로 열어 「파일 › 내보내기 › PNG」로도 된다.
-- 시험: `tests/test_kpi_board.js`(합성 숫자·합성 사진).
+- 시험: `tests/test_kpi_board.js`(합성 숫자·합성 사진), `tests/test_pc_board.js`(PC 흐름·업로드 입구 허용/거부).
 
 ## 월간 덱 자동 채움 (`deck/fill_deck.py`)
 `report-data_<기간>.json`과 **전월 확정 덱(베이스)** 을 넣으면 확정 12장 덱의 숫자·표·차트를 한 번에 바꾼다(python-pptx 필요, PC가 아니라 Claude 쪽에서 돌린다).
