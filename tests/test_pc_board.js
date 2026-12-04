@@ -10,7 +10,7 @@ assert.ok(/\[switch\]\$NoBoard/.test(ps), '-NoBoard 로 끌 수 있어야 함');
 const iRep = ps.indexOf("'fsg-report/report-data.js'"), iBoard = ps.indexOf("'fsg-report/kpi-board.js', '--json', (Join-Path $outDir \"report-data_$per.json\"), '--out', $outDir");
 assert.ok(iRep > 0 && iBoard > iRep, '보고 데이터를 만든 뒤 같은 json 으로 사이니지를 만든다');
 assert.ok(ps.indexOf('if (-not $NoBoard)') > iRep && ps.indexOf('if (-not $NoBoard)') < iBoard, '보고 데이터가 성공했을 때만');
-assert.ok(/Export\(\$png, 'PNG', 2250, 3250\)/.test(ps), 'PNG 는 PowerPoint 로 300dpi(7.5×10.83in → 2250×3250)');
+assert.ok(/try \{ \$pres\.Slides\.Item\(1\)\.Export\(\$png, 'PNG', 4500, 6500\) \}/.test(ps) && /Export\(\$png, 'PNG', 2250, 3250\)/.test(ps), 'PNG 는 PowerPoint 로 600dpi(4500×6500), 안 되면 300dpi');
 assert.ok(/\$wasOpen = \$app\.Presentations\.Count -gt 0/.test(ps) && /if \(-not \$wasOpen\) \{ \$app\.Quit\(\) \}/.test(ps), '사용자가 열어 둔 PowerPoint 를 닫지 않는다');
 /* #144 전에 설치한 PC 는 pptxgenjs·jpeg-js 가 없다 → 처음 한 번 npm install. npm 출력이 함수 결과에 섞이면 판정이 틀어진다 */
 assert.ok(/function Ensure-BoardModules/.test(ps) && /node_modules\\pptxgenjs/.test(ps) && /node_modules\\jpeg-js/.test(ps), '부품 확인');

@@ -44,14 +44,15 @@ function Ensure-BoardModules {
     return ((Test-Path -LiteralPath 'node_modules\pptxgenjs') -and (Test-Path -LiteralPath 'node_modules\jpeg-js'))
 }
 
-# 사이니지 PPTX → 300dpi PNG(2250×3250). PowerPoint 가 맑은 고딕으로 그리므로 화면과 같다. PowerPoint 가 없으면 $false
+# 사이니지 PPTX → 600dpi PNG(4500×6500, 안 되면 300dpi). PowerPoint 가 맑은 고딕으로 그리므로 화면과 같다. PowerPoint 가 없으면 $false
 function Export-BoardPng([string]$pptx, [string]$png) {
     $app = $null; $pres = $null; $wasOpen = $false
     try {
         $app = New-Object -ComObject PowerPoint.Application
         $wasOpen = $app.Presentations.Count -gt 0   # 이미 쓰던 PowerPoint 는 닫지 않는다
         $pres = $app.Presentations.Open($pptx, -1, 0, 0)   # 읽기 전용 · 창 없이
-        $pres.Slides.Item(1).Export($png, 'PNG', 2250, 3250)
+        try { $pres.Slides.Item(1).Export($png, 'PNG', 4500, 6500) }   # 600dpi
+        catch { $pres.Slides.Item(1).Export($png, 'PNG', 2250, 3250) }   # 큰 크기를 못 내는 PowerPoint 는 300dpi
         return (Test-Path -LiteralPath $png)
     } catch { return $false }
     finally {
@@ -120,7 +121,7 @@ try {
             # 고객 만족도(VOC 대시보드) 월 집계도 같은 json 에 합쳐 넣는다 — 실패해도 나머지는 정상
             & node 'fsg-report/voc-summary.js' '--period' $per '--out' $outDir
             if ($LASTEXITCODE -ne 0) { Write-Host '만족도 집계는 건너뜀(보고 데이터는 정상). 위 메시지를 확인하세요.' -ForegroundColor Yellow }
-            # 사이니지 「FS그룹 서비스 현황」 한 장(PPTX + 300dpi PNG) — 같은 report-data 에서 바로. 실패해도 나머지는 정상
+            # 사이니지 「FS그룹 서비스 현황」 한 장(PPTX + 600dpi PNG) — 같은 report-data 에서 바로. 실패해도 나머지는 정상
             if (-not $NoBoard -and -not (Ensure-BoardModules)) { Write-Host '사이니지 부품을 설치하지 못해 사이니지는 건너뜀 — 인터넷 연결을 확인하거나 bootstrap 한 줄 명령(README)을 다시 실행하세요.' -ForegroundColor Yellow }
             elseif (-not $NoBoard) {
                 $stem = Join-Path $outDir ('kpi_board_' + $per.Replace('-', ''))
@@ -133,7 +134,7 @@ try {
                 & node @bArgs
                 if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath "$stem.pptx")) {
                     $boardFiles += "$stem.pptx"
-                    if (Export-BoardPng "$stem.pptx" "$stem.png") { $boardFiles += "$stem.png"; Write-Host "사이니지 PNG(300dpi): $stem.png" -ForegroundColor Green }
+                    if (Export-BoardPng "$stem.pptx" "$stem.png") { $boardFiles += "$stem.png"; Write-Host "사이니지 PNG: $stem.png" -ForegroundColor Green }
                     else { Write-Host 'PowerPoint 가 없어 PNG 는 건너뜀 — PPTX 를 열어 「파일 › 내보내기 › PNG」로 만들 수 있습니다.' -ForegroundColor Yellow }
                     # 그 달 처음 만들었을 때만 열어 본다(사진 자르기·숫자 확인). 같은 달에 다시 올릴 때는 열지 않는다
                     if ($isNew -and -not $NoOpen) { $view = "$stem.png"; if (-not (Test-Path -LiteralPath $view)) { $view = "$stem.pptx" }; Start-Process $view }
