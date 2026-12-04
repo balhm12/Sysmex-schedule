@@ -137,6 +137,11 @@ assert(/function mPred\(months\)/.test(html) && /전월 동기간\(/.test(html) 
   const fn=html.slice(html.indexOf('function ovEquipCard('),html.indexOf('/* v3.8 임원보고 2쪽'));
   assert(/eqBase\(\)/.test(fn)&&/ADMIN\?/.test(fn)&&/rptno/.test(fn), '관리자에게만 정비 목록');
   assert(/body\.rpt #ov \.oveqadm,body\.pdfx \.oveqadm\{display:none!important\}/.test(html), '보고서·PDF 에 기관명 목록 없음');
+  // 2026-12-04 PDF: 포털 안(iframe)에서는 새 창에 화면을 복사해 인쇄(@page 가로가 무시됨), 큰 묶음은 쪽을 나눌 수 있게, 팀 카드는 가로 칸
+  assert(/async function xPrint\(\)/.test(html) && /if\(!xInFrame\(\)\)\{ window\.print\(\); return; \}/.test(html), 'PDF: iframe 이면 새 창 인쇄');
+  assert(!/[^.]window\.print\(\)/.test(html.replace("if(!xInFrame()){ window.print(); return; }","")), 'PDF: window.print 를 직접 부르는 곳 없음(xPrint 만)');
+  assert(/body\.pdfx section,body\.pdfx \.panel,body\.pdfx \.ovcard,body\.pdfx details,body\.pdfx table\{break-inside:auto!important\}/.test(html), 'PDF: 큰 묶음 쪽 나눔 허용');
+  assert(/body\.pdfx details\.dsfold>section\.teams\{display:grid!important/.test(html), 'PDF: 팀 구성 카드 가로 칸');
   const ops=html.slice(html.indexOf('function rptOps('),html.indexOf('function renderOv('));
   assert(/eqBase\(\)/.test(ops)&&!/opEquip\(\)/.test(ops), '보고서 2쪽 장비도 관리표 기준'); }
 
