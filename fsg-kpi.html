@@ -685,6 +685,15 @@ body[data-view=eqp] #prodTabs{display:none}
 .ogtm td{padding:9px 10px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.ogtm td small{color:var(--muted);margin-left:2px}.ogtm td:first-child i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;vertical-align:middle}
 .ogtm tr.tgt td{font-weight:700;background:var(--card,#F7F9FC)}.ogtmb{display:inline-block;width:56px;height:6px;border-radius:3px;background:var(--border);margin-right:8px;vertical-align:middle;overflow:hidden}.ogtmb b{display:block;height:100%;background:var(--primary)}
 .dsscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.wtxbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:6px 0 10px}.wtxbar .ovseg button{min-height:36px}
+.wtx{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}.wtx th,.wtx td{padding:8px 9px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wtx thead th{font-size:12px;font-weight:700;color:var(--primary);background:var(--tint,#EAF2FB)}.wtx thead th small{display:block;font-weight:400;color:var(--muted)}
+.wtx th[scope=row]{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1;font-weight:400}.wtx thead th:first-child{text-align:left;position:sticky;left:0;z-index:2}
+.wtx td small{color:var(--muted);font-size:11px;margin-left:4px}.wtx .wtxb{display:block;height:4px;margin-top:4px;background:var(--border);border-radius:2px;overflow:hidden}.wtx .wtxb b{display:block;height:100%;background:var(--primary)}
+.wtx .wtxf{background:var(--card,#F7F9FC);font-weight:700}.wtx thead th.wtxf{background:var(--tint,#EAF2FB)}.wtx .wtxo{color:var(--muted)}.wtx .wtxo .wtxb b{background:#84BAE5}.wtx td.wtxfew{opacity:.45}
+.wtx tr.tgt td,.wtx tr.tgt th{font-weight:700;background:var(--card,#F7F9FC)}.wtx tr.sel th[scope=row]{box-shadow:inset 3px 0 0 var(--primary)}
+.wtxpick{font:inherit;color:var(--primary);background:none;border:0;padding:6px 0;min-height:36px;cursor:pointer;text-align:left}.wtxpick[aria-pressed=true]{font-weight:700;text-decoration:underline;text-underline-offset:3px}.wtxpick:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.wtxhint{display:none;font-size:12px;color:var(--muted);margin:0 0 6px}@media(max-width:700px){.wtxhint{display:block}}
 .ogmxh{float:right;margin:-6px 0 6px 12px}#ogMix .dsleg{min-height:38px;align-items:center}#ogMix .dsmix{clear:both}@media (pointer:coarse),(max-width:700px){#ogMix .dsleg{min-height:48px}}
 .ogtab td:first-child,.ogtab th:first-child{position:sticky;left:0;background:var(--surface,#fff);z-index:1}
 body[data-view=org] #prodTabs [data-tab=ot],body[data-view=org] #prodTabs [data-tab=move],body[data-view=org] #prodTabs [data-tab=acad],body[data-view=org] #prodTabs [data-tab=load]{display:none}
@@ -1208,7 +1217,7 @@ html[data-theme=dark] .ogcaution{background:#3a1f1f;border-color:#E7413E88}html[
     <div class="ogsctl"><span class="ovseg" id="ogScU" role="group" aria-label="점 단위"></span><span class="ovseg" id="ogScQ" role="group" aria-label="사분면 기준선"></span><span class="ovseg" id="ogScY" role="group" aria-label="세로축"></span><span class="ovseg" id="ogScC" role="group" aria-label="점 색 기준"></span></div>
     <div id="ogScBox"></div></section>
   <section class="ovcard" data-scr="org" style="margin-top:14px" aria-labelledby="ogh"><h3 id="ogh">팀 · 사무소별 인력 · 장비 · 업무량 비교 <span class="ovsub">건수·규모는 막대, 목표·평균 대비는 점 · 이름 옆은 비교 인원</span><span class="ovtools"><span class="ovseg ovscroll" id="ogMseg" role="group" aria-label="비교 지표"></span></span></h3>
-    <div class="dspair dseven"><div id="ogBars"></div><div><h4 class="dsh4">업무 유형 구성비 (100% 누적)</h4><div id="ogMix"></div></div></div><div id="ogTime"></div></section>
+    <div class="dspair dseven"><div id="ogBars"></div><div><h4 class="dsh4">업무 유형 구성비 (100% 누적)</h4><div id="ogMix"></div></div></div><div id="ogTime"></div><div id="ogWtx"></div></section>
   <section class="ovcard" id="ogMapCard" data-scr="org" style="margin-top:14px" aria-labelledby="ogmh"><h3 id="ogmh">사무소 · 팀 지도 <span class="ovsub" id="ogMapSub">색 = 값의 크기 · 위 비교 지표와 같은 값</span></h3><div class="tmap" id="ogMap"><p class="tmmsg">지도를 불러오는 중입니다.</p></div></section>
   <div class="ovtitle dstitle" data-scr="pro" id="proTitle"></div>
   <h2 class="sec" data-scr="pro">예방 서비스 핵심 지표 <small id="proSub"></small></h2>
@@ -3967,13 +3976,24 @@ function loadWNow(){ const w={}; LOAD_AX.forEach(a=>{ const v=LOADW&&LOADW.w?+LO
 let _wtC=null;
 function workTime(){
   if(!RAW) return null; if(_wtC&&_wtC.raw===RAW) return _wtC.r;
-  const per={};
+  const per={}, perF={};
   for(const r of RAW){ if(r.t==null||r.e==null||r.st==='취소됨'||r.purp==='온라인 정기점검') continue; const mins=(r.e-r.t)/60000; if(!(mins>0&&mins<=500)) continue;
     const mk=ymd(r.t).slice(0,7), b=OV_BUCKET[r.purp]||'기타', seen={};
     const add=n=>{ if(!n||seen[n]) return; seen[n]=1; const P=per[n]||(per[n]={}), m=P[mk]||(P[mk]={}), c=m[b]||(m[b]=[0,0]); c[0]+=mins; c[1]++; };
-    add(r.own); String(r.att||'').split(/[;,]/).forEach(x=>add(x.trim())); }
-  const r={per}; _wtC={raw:RAW,r}; return r;
+    add(r.own); String(r.att||'').split(/[;,]/).forEach(x=>add(x.trim()));
+    const f=wtxOf(r.purp), seenF={}; const addF=n=>{ if(!n||seenF[n]) return; seenF[n]=1; const P=perF[n]||(perF[n]={}), m=P[mk]||(P[mk]={}), c=m[f]||(m[f]=[0,0]); c[0]+=mins; c[1]++; };
+    addF(r.own); String(r.att||'').split(/[;,]/).forEach(x=>addF(x.trim())); }
+  const r={per,perF}; _wtC={raw:RAW,r}; return r;
 }
+/* 업무별 소요 시간(2026-12-04 사용자 요청 「서비스·설치·Calibration 등 업무별 걸리는 시간을 전체·팀·사무소별로」) — 건수 묶음(OV_BUCKET)보다 잘게 나눈다:
+   설치와 이전·철수, Calibration 과 평가를 따로 본다. 평가·인증 = 학술업무 「평가」와 같은 목적 목록(ACW_EVAL). 시간·대상은 workTime 과 같다(CRM 시작~종료 0~500분, 이동 시간 없음) */
+const WTX_TYPES=[['repair','고장 수리'],['pm','PM'],['inst','설치'],['move','이전 · 철수'],['cal','Calibration'],['eval','평가 · 인증'],['etc','기타']];
+const WTX_INST=new Set(['장비 설치','설치']), WTX_MOVE=new Set(['장비 이전 설치','장비 철수','철수 및 폐기']), WTX_CAL=new Set(['Calibration','원격 Calibration']);
+function wtxOf(p){ return p==='고장 수리'?'repair':p==='PM'?'pm':WTX_INST.has(p)?'inst':WTX_MOVE.has(p)?'move':WTX_CAL.has(p)?'cal':ACW_EVAL.has(p)?'eval':'etc'; }
+/* 구성원 목록의 유형별 [분, 시간이 기록된 건수] — months 가 없으면 전체 기간 */
+function wtxSum(list, months){ const W=workTime(), o={}; WTX_TYPES.forEach(t=>{ o[t[0]]=[0,0]; }); if(!W) return o;
+  for(const n of list){ const m=W.perF[n]; if(!m) continue; for(const mk in m){ if(months&&months.indexOf(mk)<0) continue; for(const f in m[mk]){ o[f][0]+=m[mk][f][0]; o[f][1]+=m[mk][f][1]; } } }
+  return o; }
 /* 구성원 목록의 작업 시간 합(분) — months 가 없으면 전체 기간. {tot, by:{묶음:분}, n:{묶음:시간이 기록된 건수}} */
 function workTimeSum(list, months){ const W=workTime(), o={tot:0,by:{},n:{}}; if(!W) return o;
   for(const n of list){ const m=W.per[n]; if(!m) continue; for(const mk in m){ if(months&&months.indexOf(mk)<0) continue; for(const b in m[mk]){ o.by[b]=(o.by[b]||0)+m[mk][b][0]; o.n[b]=(o.n[b]||0)+m[mk][b][1]; o.tot+=m[mk][b][0]; } } }
@@ -5853,6 +5873,35 @@ function renderOrgTop(p,team,pp,prov,scope){
         return `<tr><td><i style="background:${C[i%C.length]}"></i>${esc(BL[b]||b)}</td><td>${fmt(c)}<small>건</small></td><td>${hrs(m)}<small>시간</small></td><td><span class="ogtmb"><b style="width:${a?(a/mxA*100).toFixed(1):0}%"></b></span>${a==null?'-':fmt(Math.round(a))}<small>${a==null?'':'분'}</small></td><td>${pc(c,cT)}</td><td>${pc(m,mT)}</td><td>${fmt(n)}<small>건</small></td></tr>`; }).join('')}
         <tr class="tgt"><td>합계</td><td>${fmt(cT)}<small>건</small></td><td>${hrs(mT)}<small>시간</small></td><td>${nT?fmt(Math.round(mT/nT)):'-'}<small>${nT?'분':''}</small></td><td>100%</td><td>100%</td><td>${fmt(nT)}<small>건</small></td></tr></tbody></table></div>
       <p class="ovnote">건당 평균 = 작업 시간 ÷ 시간이 기록된 건수. 시간은 CRM 에 기록된 시작~종료(0~500분인 기록만)이고 이동 시간은 들어 있지 않습니다. 시간 비중이 건수 비중보다 크면 한 건에 시간이 많이 드는 일입니다. 위에서 팀·사무소를 고르면 그 조직만 봅니다.</p>`; }
+  try{ wtxRender(p); }catch(e){ console.error('업무별 소요 시간',e); $('ogWtx').innerHTML='<p class="empty-note">업무별 소요 시간을 그리지 못했습니다: '+esc(e.message||e)+'</p>'; }
+}
+/* 업무별 소요 시간 — 팀 · 사무소 비교(2026-12-04). 열 = FSG · 4팀 · 사무소(CENTRAL·SOUTH 아래), 행 = 업무 유형.
+   보기: 건당 평균(분) = 작업 시간 ÷ 시간이 기록된 건수 / 작업 시간(시간) = 구성원 전체 합 / 1인당 작업 시간 = 팀장·신입 제외 인원의 합 ÷ 그 인원(1인당 처리 건수와 같은 대상).
+   목표가 없는 값이라 상태 색을 쓰지 않는다. 시간이 기록된 건수가 10건 미만이면 「표본 적음」으로 흐리게. 사람 단위 값은 없다(직원 화면에도 그대로) */
+const WTX={m:'avg',t:'repair'};
+function wtxRender(p){ const host=$('ogWtx'); if(!host||!PROD) return;
+  const nb=PROD.newbie||[], gr=PROD.grade||{}, mem=u=>((PROD.team[u]||{}).members||[]), core=l=>l.filter(n=>gr[n]!=='팀장'&&nb.indexOf(n)<0), MO=PROD.sel_months;
+  const all=[].concat(...TEAMS.map(mem)), cols=[{k:'',n:'FSG',l:all,fsg:1}];
+  TEAMS.forEach(t=>{ cols.push({k:t,n:t.replace(/^FS\s*/,''),l:mem(t)}); const kids=orgKids(t); if(kids.length>1) kids.forEach(u=>cols.push({k:u,n:UNIT_SHORT(u),l:mem(u),off:1})); });
+  cols.forEach(c=>{ c.s=wtxSum(c.l,MO); c.nc=core(c.l).length; c.sc=c.nc?wtxSum(core(c.l),MO):null; c.tot=WTX_TYPES.reduce((a,t)=>{ a[0]+=c.s[t[0]][0]; a[1]+=c.s[t[0]][1]; return a; },[0,0]); c.totc=c.sc?WTX_TYPES.reduce((a,t)=>a+c.sc[t[0]][0],0):0; });
+  const M={avg:{n:'건당 평균',u:'분',d:0,h:'작업 시간 ÷ 시간이 기록된 건수'},hr:{n:'작업 시간',u:'시간',d:0,h:'구성원 전체의 합'},hrh:{n:'1인당 작업 시간',u:'시간',d:1,h:'팀장·신입 제외 인원의 합 ÷ 그 인원'}}, m=M[WTX.m]?WTX.m:'avg', mm=M[m];
+  const val=(c,t)=>{ const x=t?c.s[t]:c.tot; if(m==='avg') return x[1]?x[0]/x[1]:null; if(m==='hr') return x[0]/60; return c.nc?(t?c.sc[t][0]:c.totc)/60/c.nc:null; };
+  const nOf=(c,t)=>(t?c.s[t]:c.tot)[1], few=(c,t)=>m==='avg'&&nOf(c,t)<10;
+  const fv=v=>v==null?'-':(mm.d?v.toFixed(mm.d):Math.round(v).toLocaleString('ko-KR'));
+  const rowsT=WTX_TYPES.filter(t=>cols[0].s[t[0]][1]>0), tsel=rowsT.some(t=>t[0]===WTX.t)?WTX.t:(rowsT[0]||[''])[0];
+  const row=(t,lab,isTot)=>{ const vs=cols.map(c=>val(c,t)), mx=Math.max(1e-9,...vs.filter(v=>v!=null));
+    return `<tr class="${isTot?'tgt':''}${!isTot&&t===tsel?' sel':''}"><th scope="row">${isTot?esc(lab):`<button type="button" class="wtxpick" data-t="${t}" aria-pressed="${t===tsel}">${esc(lab)}</button>`}</th>${cols.map((c,i)=>{ const v=vs[i], fw=few(c,t);
+      return `<td class="${c.fsg?'wtxf':''}${c.off?' wtxo':''}${fw?' wtxfew':''}"${fw?' title="시간이 기록된 건수 '+nOf(c,t)+'건 — 표본 적음"':''}>${fv(v)}${m==='avg'&&v!=null?`<small>${fmt(nOf(c,t))}건</small>`:''}<span class="wtxb"><b style="width:${v==null?0:(v/mx*100).toFixed(1)}%"></b></span></td>`; }).join('')}</tr>`; };
+  const sel=WTX_TYPES.find(t=>t[0]===tsel)||WTX_TYPES[0], F=cols[0], ref=val(F,sel[0]);
+  const bars=dsBars(cols.slice(1).map(c=>({n:c.n,html:c.off?'└ '+esc(c.n):esc(c.n),off:c.off,v:val(c,sel[0]),title:(m==='avg'?'시간이 기록된 건수 '+fmt(nOf(c,sel[0]))+'건':m==='hrh'?'비교 인원 '+c.nc+'명':'')+(few(c,sel[0])?' · 표본 적음':'')})),{unit:mm.u,dec:mm.d,type:m==='avg'?'dot':'bar',ref:m==='hr'?null:ref,refLab:'FSG'});
+  host.innerHTML=`<h4 class="dsh4" style="margin-top:22px">업무별 소요 시간 — 팀 · 사무소 비교 <span class="ovsub">${esc(p.label)} · CRM 시작~종료 시간 · 이동 시간 제외</span></h4>
+    <div class="wtxbar"><span class="ovseg" role="group" aria-label="소요 시간 기준">${Object.keys(M).map(k=>`<button type="button" data-m="${k}" aria-pressed="${k===m}">${M[k].n}</button>`).join('')}</span><span class="ovsub">${esc(mm.h)} · 단위 ${mm.u}</span></div>
+    <p class="wtxhint">표를 옆으로 밀면 팀 · 사무소가 더 있습니다</p><div class="dsscroll wtxwrap"><table class="wtx"><thead><tr><th scope="col">업무 유형</th>${cols.map(c=>`<th scope="col" class="${c.fsg?'wtxf':''}${c.off?' wtxo':''}">${c.off?'└ ':''}${esc(c.n)}${m==='hrh'?`<small>${c.nc}명</small>`:''}</th>`).join('')}</tr></thead>
+    <tbody>${rowsT.map(t=>row(t[0],t[1])).join('')}${row(null,'전체 업무',1)}</tbody></table></div>
+    <h4 class="dsh4" style="margin-top:20px">${esc(sel[1])} · ${esc(mm.n)} <span class="ovsub">표에서 업무 유형을 누르면 바뀝니다</span></h4>${bars}
+    <p class="ovnote">업무 유형: 설치 = 장비 설치 · 이전·철수 = 장비 이전 설치·장비 철수·철수 및 폐기 · Calibration = Calibration·원격 Calibration · 평가·인증 = 설치/데모 평가·Evaluation·인증 지원·Accreditation Support·Proficiency Test · 기타 = 그 밖의 목적(고객 요청·QC 등). 시간은 CRM 에 기록된 시작~종료(0~500분인 기록만), 담당자·필수 참석자 각각이며 이동 시간은 들어 있지 않습니다. 시간이 기록된 건수가 10건 미만인 칸은 흐리게(표본 적음) 보입니다. 막대는 같은 줄에서 가장 큰 값 대비 길이입니다.</p>`;
+  host.querySelectorAll('.wtxbar button').forEach(b=>b.onclick=()=>{ WTX.m=b.dataset.m; wtxRender(p); });
+  host.querySelectorAll('.wtxpick').forEach(b=>b.onclick=()=>{ WTX.t=b.dataset.t; wtxRender(p); });
 }
 /* Organization·Overview 의 사무소·팀 지도(2026-11-19 사용자 요청 「지도를 조직·사무소 쪽에」「overview에도 지도」) — 「팀·사무소별 비교」의 지표와 값을 그대로 사무소 6곳에 칠한다(orgRows('office')).
    Organization 은 위 비교 지표(ORG.m)와 같이 움직이고, Overview 는 고른 핵심 지표를 따라가되 지도에서 따로 고를 수 있다(OV.mapM). 그리기·담당 지역·방문 분포는 Workload 의 지도와 같은 함수(terrMapDraw).
