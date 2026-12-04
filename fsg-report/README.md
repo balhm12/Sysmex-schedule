@@ -107,9 +107,9 @@ node fsg-report/voc-summary.js --period 2026-09 [--out 폴더] [--keywords 친�
 
 ## 사이니지 「FS그룹 서비스 현황」 한 장 (`kpi-board.js`, 2026-12-03)
 
-월간보고 데이터(`report-data_YYYY-MM.json`)에서 숫자를 바로 읽어, 2026-10월분으로 확정한 사이니지 양식(A4 세로 한 장, 스킬 `fsg-kpi-board-poster`)을 PPTX로 만든다. **Colab 은 4-1) 칸이 자동으로 만들어 같은 Drive 폴더에 올린다**(PPTX · 300dpi PNG · 미리보기 JPG).
+월간보고 데이터(`report-data_YYYY-MM.json`)에서 숫자를 바로 읽어, 2026-10월분으로 확정한 사이니지 양식(A4 세로 한 장, 스킬 `fsg-kpi-board-poster`)을 PPTX로 만든다. **Colab 은 4-1) 칸이 자동으로 만들어 같은 Drive 폴더에 올린다**(PPTX · 600dpi PNG 4500×6500 · 미리보기 JPG).
 
-**PC 바탕화면 「FSG 대시보드 올리기」도 만든다(2026-12-03).** 지난달 `report-data` 를 만든 뒤 이어서 `kpi_board_YYYYMM.pptx` 를 `<CRM 파일 폴더>\FSG_report_out\` 에 만들고, PowerPoint 가 있으면 300dpi PNG(2250×3250, 맑은 고딕 그대로)도 내보낸 뒤 Drive 「FSG_report_out/<YYYY-MM>」로 올린다. 그 달 처음 만들 때만 PNG 를 열어 보여 준다(사진·숫자 확인용). 끄려면 `push-dashboard.ps1 -NoBoard`.
+**PC 바탕화면 「FSG 대시보드 올리기」도 만든다(2026-12-03).** 지난달 `report-data` 를 만든 뒤 이어서 `kpi_board_YYYYMM.pptx` 를 `<CRM 파일 폴더>\FSG_report_out\` 에 만들고, PowerPoint 가 있으면 600dpi PNG(4500×6500, 안 되면 300dpi, 맑은 고딕 그대로)도 내보낸 뒤 Drive 「FSG_report_out/<YYYY-MM>」로 올린다. 그 달 처음 만들 때만 PNG 를 열어 보여 준다(사진·숫자 확인용). 끄려면 `push-dashboard.ps1 -NoBoard`.
 - 팀장 사진 폴더는 설정의 `photos` → `<CRM 파일 폴더>\FSG 인물사진` → Google Drive(PC용) 「내 드라이브\FSG 인물사진」 순서로 찾는다. 없으면 사진 자리를 비우고 안내한다.
 - #144 전에 설치한 PC 는 부품(pptxgenjs·jpeg-js)이 없으므로 처음 한 번 `npm install` 을 자동으로 돌린다(1~2분).
 - Drive 로는 따로 올려서, 받는 쪽(만족도 Apps Script `uploadCore_`)이 아직 예전 버전이어도 CRM·보고 데이터 올리기에는 영향이 없다. 「허용되지 않는 파일 이름」이 나오면 그 Apps Script 를 「배포 관리 › 수정 › 새 버전」으로 다시 배포한다(`VOC_DEPLOYMENT_ID` 가 업로드 웹 앱과 같은 배포면 머지 때 자동).
@@ -123,14 +123,14 @@ node fsg-report/kpi-board.js --json out/report-data_2026-11.json --out out --pho
 | FTFR·재방문율·MTTR | `kpi.ftfr` · `kpi.revisitRate` · `kpi.mttr` (MTTR 은 분 단위 반올림, 달성 판정은 원래 값) |
 | 연속 달성 | `kpiTrend` 를 최근 달부터 — 세 목표(FTFR≥90·재방문율≤15·MTTR≤120) 모두 달성한 달 수. 놓친 달이면 「3가지 중 N가지 달성」 |
 | 정기 점검 · 고장 수리 | `kpi.pmCount` · `kpi.repairCount` |
-| 설치 | `installBlock.detail.rows` 수(그 달 설치·이전설치 일정) — 설치 캘린더가 없으면 「-」 |
+| 설치 | 그 달 **CRM 설치 기관 수** = `installBlock.summary` 「전체 · 합계」의 기관 수(신규 + 이전설치, 2026-12-03 결정). 표가 없으면 `installBlock.detail.rows` 수(설치 일정)로 대신하고 경고 — 설치 캘린더 파일이 오래되면 그 달 일정이 빠지기 때문(11월: 10건 vs CRM 22건) |
 | 평가·Calibration | `repairDrivers.calCompare.evalMonthRows`(그 달) + `caseAnalysis.calTeams.total` |
 | 팀 카드 | `kpi.teams`, 팀장 이름 = `fsg-kpi.html` ROSTER 의 「팀장」 |
 
 - 사진: `--photos` 폴더에서 「팀장 이름.jpg」를 찾아 흰 배경 기준으로 자동으로 자른다(머리 행마다 가장 긴 인물 구간의 가운데 — 어깨가 기운 사진에도 맞음). 「WEST.jpg」처럼 팀 이름 파일이 있으면 이미 자른 사진으로 보고 그대로 쓴다. **미리보기로 얼굴·이름을 꼭 확인**.
 - CRM 추출일이 그 달 말일 이전이면 「확정 전」을 붙인다 — 월 마감 뒤 다시 만든다.
 - 미달 팀은 출력 끝에 적는다 — 게시 전에 그 팀장에게 미리 공유.
-- PNG 는 LibreOffice·pdftoppm 이 있을 때만(리눅스·Colab 은 `fonts-nanum` 을 깔면 맑은 고딕 대신 나눔고딕으로 그린다). Windows 는 PPTX 를 PowerPoint 로 열어 「파일 › 내보내기 › PNG」로도 된다.
+- PNG 는 기본 600dpi(`--dpi` 로 150~1200). 사진은 원본이 작아(534×800) 400px 로 자른 그대로라 해상도를 올려도 더 선명해지지 않는다. LibreOffice·pdftoppm 이 있을 때만(리눅스·Colab 은 `fonts-nanum` 을 깔면 맑은 고딕 대신 나눔고딕으로 그린다). Windows 는 PPTX 를 PowerPoint 로 열어 「파일 › 내보내기 › PNG」로도 된다.
 - 시험: `tests/test_kpi_board.js`(합성 숫자·합성 사진), `tests/test_pc_board.js`(PC 흐름·업로드 입구 허용/거부).
 
 ## 월간 덱 자동 채움 (`deck/fill_deck.py`)

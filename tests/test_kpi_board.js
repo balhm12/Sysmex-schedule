@@ -41,6 +41,11 @@ assert.strictEqual(B.period, '2026.11.01–11.30'); assert.strictEqual(B.crm, '2
 { const x = rd({ installBlock: null }); x.meta.files.activity = '2. 모든 약속_활동 2026_11_20.xlsx'; const b = KB.buildBoardData(x, LEADS);
   assert.strictEqual(b.draft, true); assert.strictEqual(b.work[2][1], null); assert.ok(b.warn.some(w => /설치 건수/.test(w)) && b.warn.some(w => /확정 전/.test(w))); }
 assert.throws(() => KB.buildBoardData(rd({ meta: { period: { key: '2026-10~2026-12' } } }), LEADS), /한 달 단위/);
+/* 설치 = CRM 설치 표 「전체 · 합계」 기관 수(2026-12-03 결정). 표가 없을 때만 일정 수 + 경고 */
+{ const x = rd(); x.installBlock.summary = { head: ['팀', '구분', '기관 수', '장비 합계'], mat: [['FS EAST', '소계', 6, 7], ['전체', '신규', 20, 39], ['전체', '이전설치', 2, 2], ['전체', '합계', 22, 41]] };
+  const b = KB.buildBoardData(x, LEADS); assert.strictEqual(b.work[2][1], 22, 'CRM 설치 기관 수(일정 30건이 아니라)'); assert.strictEqual(b.total, 1200 + 700 + 22 + 107);
+  assert.ok(!b.warn.some(w => /일정 수로/.test(w)), '표가 있으면 경고 없음'); }
+assert.ok(B.warn.some(w => /설치 일정 수로 셌습니다/.test(w)), '표가 없으면 일정 수로 세고 알린다');
 /* 팀장 이름은 KPI 명단(ROSTER)의 「팀장」 */
 { const L = KB.rosterLeads(); assert.deepStrictEqual(Object.keys(L).sort(), ['CENTRAL', 'EAST', 'SOUTH', 'WEST']); }
 
