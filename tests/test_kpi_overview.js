@@ -183,3 +183,10 @@ assert(/function mPred\(months\)/.test(html) && /전월 동기간\(/.test(html) 
   a(/처리 건수가 없습니다/.test(f({},{},0,0,0,'전월','',{label:'x'})),'빈 상태');
   a(/ovMixCard\(act,actP,aTot,aTotP,cur\.total/.test(h)&&/body\.rpt #ov \.ovmix\{display:none/.test(h),'renderOv 가 이미 센 값을 쓰고 보고용 보기에서는 숨김');
   console.log('ov mix ok'); }
+/* 작업지시서 4단계(2026-12-06): Organization FSG 행 품질 칸·인원 기준·이름 */
+{ const h=html; const a=(c,m)=>{ if(!c) throw new Error(m); };
+  a(/const FQ=\(\(\)=>\{ const tt=\(\(PROD\.revisit\|\|\{\}\)\.ALL/.test(h),'FSG 행 FTFR·재방문율 = revisit.ALL(4팀 거래처 전체 평균)');
+  a(h.includes("${cell(FQ.ftfr,'ftfr')}${cell(FQ.rev,'rev')}${cell(FQ.mttr,'mttr')}"),'FSG 행 품질 칸을 채움');
+  a(/<b>인원 기준<\/b>/.test(h),'인원 기준 표시');
+  a(!/>개인 순위</.test(h)&&/개인별 업무 현황/.test(h),'개인 순위 → 개인별 업무 현황');
+  console.log('org stage4 ok'); }
