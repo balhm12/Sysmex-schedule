@@ -190,3 +190,11 @@ assert(/function mPred\(months\)/.test(html) && /전월 동기간\(/.test(html) 
   a(/<b>인원 기준<\/b>/.test(h),'인원 기준 표시');
   a(!/>개인 순위</.test(h)&&/개인별 업무 현황/.test(h),'개인 순위 → 개인별 업무 현황');
   console.log('org stage4 ok'); }
+/* 작업지시서 5단계(2026-12-06): Workload 위 카드 6개 · 옮긴 카드 · 단위 안내 */
+{ const h=html; const a=(c,m)=>{ if(!c) throw new Error(m); };
+  const top=h.slice(h.indexOf('function renderWl(){'),h.indexOf('/* 옮긴 카드(작업지시서 5단계)'));
+  ['전체 방문','야간·휴일 방문','정규근무 외 작업시간','인사 연장근무','이동거리','학술 응대'].forEach(k=>a(top.includes("'"+k+"'"),'위 카드: '+k));
+  ['수탁기관 방문 비중','CRM 학술 요청 비중'].forEach(k=>a(!top.includes("'"+k+"'"),'위 카드에서 뺌: '+k));
+  a(/T==='inst'&&c\.kInst/.test(h)&&/T==='acad'&&c\.kAcad/.test(h),'옮긴 카드는 탭 위에');
+  a(/카드마다 단위가 다름/.test(h),'단위 안내');
+  console.log('wl stage5 ok'); }
