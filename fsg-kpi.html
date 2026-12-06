@@ -619,6 +619,7 @@ body:has(.wdlg[open]){overflow:hidden}   /* 창이 열려 있는 동안 뒤쪽 �
 #ov .ovhl button,.dsx .ovhl button{border:1px solid var(--border);background:var(--surface);border-radius:6px;height:36px;padding:0 12px;font:inherit;font-size:13px;font-weight:700;color:var(--ovp);cursor:pointer;white-space:nowrap}
 #ov .ovdw,.dsx .ovdw{display:grid;grid-template-columns:190px 1fr;gap:16px;align-items:center}
 #ov .ovmix{margin-top:14px}
+#ov .ovsqgo{margin-right:8px}body.rpt #ov .ovsqgo,body.pdfx #ov .ovsqgo{display:none}@media print{#ov .ovsqgo{display:none}}@media (pointer:coarse),(max-width:700px){#ov .ovsqgo{height:44px}}
 #ov .ovmxw{display:grid;grid-template-columns:200px 1fr;gap:20px;align-items:start}
 #ov .ovmxt{display:flex;flex-direction:column;gap:4px;padding-top:4px}
 #ov .ovmxt .ovv{font-size:34px;font-weight:300;color:var(--ovp,#005BAC);line-height:1.1}#ov .ovmxt .ovv small{font-size:14px;margin-left:2px}
@@ -1070,6 +1071,9 @@ html[data-theme=dark] .ogcaution{background:#3a1f1f;border-color:#E7413E88}html[
 @media (max-width:600px){#tInsList>thead>tr>th:nth-child(3),#tInsList>tbody>tr:not(.insdet)>td:nth-child(3),#tInsList>thead>tr>th:nth-child(4),#tInsList>tbody>tr:not(.insdet)>td:nth-child(4),#tInsList>thead>tr>th:nth-child(6),#tInsList>tbody>tr:not(.insdet)>td:nth-child(6){display:none}#tInsList>tbody>tr:not(.insdet)>td{white-space:normal!important}#tInsList,#tInsList .insdt{min-width:0!important}#tInsList>tbody>tr:not(.insdet)>td{word-break:keep-all;overflow-wrap:anywhere}#tInsList>tbody>tr:not(.insdet)>td:first-child{white-space:nowrap!important;font-size:12.5px}#tInsList .insdt th,#tInsList .insdt td{white-space:nowrap}#tInsList .insdt th:nth-child(5),#tInsList .insdt td:nth-child(5){display:none}}
 #insListBox .thead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
 .gohl{outline:3px solid var(--primary)!important;outline-offset:2px;transition:outline-color .4s}tr.gohl td{background:var(--tint)!important}
+/* 2026-12-06 작업지시서 03: Overview 업무 유형 표는 건수·비율·증감만(비교 기간 비율 열 숨김) */
+#ov .ovmxtb .ovmxp{display:none}
+#ov .ovmix{margin-top:14px}
 </style>
 </head>
 <body>
@@ -5551,7 +5555,8 @@ function opEquip(){ if(!SERIAL||!D) return null; const end=D.months[D.months.len
   D.rows.forEach(o=>{ if(ms.has(o.mk)&&o.sn&&o.acct) touched.add(o.sn+'|'+o.acct); });
   const used=SERIAL.filter(x=>x.state==='사용'&&x.sn&&x.acct), fam={}, famV={}, acc=new Set(), accV=new Set(); let valid=0;
   const etcM={}, fld={}; used.forEach(x=>{ const f=famOf(x.model), v=touched.has(x.sn+'|'+x.acct), F=eqField(x.model), d=f==='기타'?(((x.model||'').toUpperCase().match(/\b[A-Z]{1,5}-?\d{1,5}[A-Z]?\b/)||[])[0]||(x.model||'').trim().split(/[\s/]/)[0]||'(모델 미기재)'):f, Z=fld[F]||(fld[F]={n:0,v:0,d:{}}); Z.n++; if(v) Z.v++; Z.d[d]=(Z.d[d]||0)+1; fam[f]=(fam[f]||0)+1; acc.add(x.acct); if(f==='기타'){ const k=(x.model||'(모델 미기재)').trim()||'(모델 미기재)'; etcM[k]=(etcM[k]||0)+1; } if(v){ valid++; famV[f]=(famV[f]||0)+1; accV.add(x.acct); } });
-  return {reg:used.length, valid, fam, famV, acc:acc.size, accV:accV.size, etcM, fld, end}; }
+  const dup=used.length-new Set(used.map(x=>x.sn+'|'+x.acct)).size;   /* 2026-12-06 작업지시서 01(P1): 같은 S/N·거래처가 두 번 있는 행 — 운영 건전성 「자산대장 n대」는 중복을 한 대로 셈 */
+  return {reg:used.length, dup, valid, fam, famV, acc:acc.size, accV:accV.size, etcM, fld, end}; }
 function opEquipLine(){ const o=opEquip(), eq=EQD&&EQD.rows?EQD.rows.reduce((a,r)=>a+(+r[3]||0),0):null;
   return (o?`자산대장 운영 장비 ${fmt(o.reg)}대(최근 12개월 서비스 이력 ${fmt(o.valid)}대)`:'자산대장 미등록')+' · '+(eq!=null?`FSR 관리표 담당 장비 ${fmt(eq)}대`:'관리표 미등록')+' — 두 숫자는 기준이 다릅니다'; }
 /* 2026-11-16 사용자 결정 「장비 기준으로 통일」: Overview 운영 장비 = FSR 담당기관 관리표의 장비 대수(모듈 단위, 주변기기·XP·XQ·기타 제외 — Organization·Instrument 담당 장비와 같은 값).
@@ -5589,7 +5594,7 @@ function ovEquipCard(){ const B=eqBase(), o=opEquip();
   return `<section class="ovcard ovequip" style="margin-top:14px" aria-labelledby="ovh7"><h3 id="ovh7"><i class="ovsn">SECTION 04</i>운영 장비 현황 <span class="ovsub">FSR 담당기관 관리표 기준${B.made?' ('+esc(B.made)+')':''} · FSG 전체(팀 필터와 무관)</span><span class="wlinfo" tabindex="0" title="장비 = 관리표의 장비 대수(자산대장 「사용」 장비를 모듈 단위로 1대씩, 주변기기·XP·XQ·기타 제외) — Organization·Instrument 담당 장비와 같은 값. 자산대장 등록 건수는 시스템을 1건으로, 주변기기를 포함해 세서 더 큽니다." aria-label="기준 설명">ⓘ</span><span class="ovtools"><button type="button" class="dsbtn" id="ovEqGo">Instrument 상세 ›</button></span></h3>
     <div class="oveq"><div class="oveqn"><span class="ovl">운영 장비</span><span class="ovv">${fmt(B.total)}<small>대</small></span>
       <span class="ovs">담당 지정 <b>${fmt(B.asg)}대</b>(${B.total?Math.round(B.asg*100/B.total):0}%) · 담당 미지정 ${fmt(B.un)}대 · 기관 ${fmt(B.inst)}곳</span>
-      <span class="ovs oveqbr">${o?`참고: 자산대장 「사용」 등록 ${fmt(o.reg)}건(시스템 1건·주변기기 포함) → 장비 ${fmt(B.total)}대 → 담당 ${fmt(B.asg)}대`:'자산대장 미등록'}</span></div>
+      <span class="ovs oveqbr">${o?`참고: 자산대장 「사용」 등록 ${fmt(o.reg)}건(시스템 1건·주변기기 포함${o.dup?` · 같은 S/N·거래처 중복 ${fmt(o.dup)}건 — 운영 건전성은 ${fmt(o.reg-o.dup)}대로 셈`:''}) → 장비 ${fmt(B.total)}대 → 담당 ${fmt(B.asg)}대`:'자산대장 미등록'}</span></div>
     <div class="oveqb"><span class="ovl">분야별 구성 <span class="ovsub">장비 기준 100% · 분야를 누르면 구성</span></span><div class="oveqbar" role="group" aria-label="분야별 구성 — 누르면 구성">${segs}</div><div class="oveqlg">${lg}</div>${fsMis?`<p class="ovnote" style="margin:2px 0 0">분야 합계 ${fmt(B.fsum)}대 ≠ 장비 ${fmt(B.total)}대 — 관리표 확인 필요</p>`:''}</div></div>
     ${sel?detOf(sel):''}${unL}</section>`; }
 /* v3.8 임원보고 2쪽 「Service Operations」 — 기존 결과만 읽음(새 계산식 없음):
@@ -5669,16 +5674,16 @@ function renderOv(){
     const tip=o.n+' = '+o.h+(o.t()==null?' · 목표 없음':' · 목표 '+o.tl()+' · '+ovGap(o,v));   /* v3.8: 설명·산식·목표 차이는 마우스 설명으로 */
     return `<button class="ovkc" role="tab" aria-selected="${o.k===OV.metric}" data-k="${o.k}" title="${esc(tip)}"><span class="ovl">${o.n}<span class="wlinfo" aria-hidden="true">ⓘ</span>${st.chip?`<span class="ovchip ${st.st}">${st.chip}</span>`:''}</span>
       <span class="ovv">${ovF(o,v)}<small>${o.u}</small></span><span class="ovt">${o.t()==null?'목표 없음':'목표 '+o.tl()}</span><span class="ovd">${ovDelta(o,v,prv[o.k],lab)}</span><span class="ovh" hidden>${esc(o.h)}</span></button>`; }).join('')}</section>
-  ${ovMixCard(act,actP,aTot,aTotP,cur.total,lab,SB,p)}
   <section class="ovrpt"><h3 class="ovrh"><i>SECTION 02</i>Service Quality Trend ${SB} <span>최근 12개월 · 점선은 목표</span></h3><div class="ovrcs">${rptTr}</div></section>
   <section class="ovrpt"><h3 class="ovrh"><i>SECTION 03</i>Management Issues <span>「확인이 필요한 곳」 상위 ${Math.min(5,al.length)}건 · 중요한 순</span></h3>${al.length?`<table class="rptiss"><thead><tr><th>상태</th><th>팀 · 조직</th><th>KPI · 이슈</th><th class="num">현재</th><th>목표 대비 · 판정 기준</th></tr></thead><tbody>${al.slice(0,5).map(a=>`<tr><td><span class="ovchip ${a.cc}">${esc(a.chip)}</span></td><td>${esc(a.team||'FSG 전체')}</td><td>${esc(a.nm||a.t)}</td><td class="num">${esc(a.val||'-')}</td><td>${esc(a.gap||a.s)}</td></tr>`).join('')}</tbody></table>`:'<p class="ovnote">지금 확인이 필요한 항목이 없습니다.</p>'}</section>
   <div class="ovgrid ovg-a">
-    <section class="ovcard ovtrcard" aria-labelledby="ovh2"><h3 id="ovh2"><span id="ovTrT"></span>${SB}<span class="ovtools"><span class="ovseg" role="group" aria-label="기간 범위"><button data-r="6">6개월</button><button data-r="12">12개월</button></span></span></h3>
+    <section class="ovcard ovtrcard" aria-labelledby="ovh2"><h3 id="ovh2"><span id="ovTrT"></span>${SB}<span class="ovtools"><button type="button" class="dsbtn ovsqgo" onclick="setView('sq');window.scrollTo(0,0)">Service Quality ›</button><span class="ovseg" role="group" aria-label="기간 범위"><button data-r="6">6개월</button><button data-r="12">12개월</button></span></span></h3>
       <div class="ovsum" id="ovSum"></div><div class="ovchart" id="ovBox"></div><p class="ovnote" id="ovTrN"></p></section>
     <section class="ovcard" aria-labelledby="ovh6"><h3 id="ovh6">확인이 필요한 곳 <span class="ovscope">모든 팀</span><span class="wlinfo ovisstip" tabindex="0" title="${esc(`중요한 순(목표 미달 → 위험 장비·초기 고장 → 근접 → 업무 증가) · 증가 = ${pp.label}${pp.rng?' ('+pp.rng+')':''} 대비 ${Math.round(OV_ISS.incRate*100)}% 이상이면서 ${OV_ISS.incAbs}건 이상(비교 값이 0이면 판정 안 함) · 업무 집중 = 1인당 처리 건수가 FSG 같은 기간 평균의 ${Math.round(OV_ISS.focus*100)}% 이상(과부하 판정 아님)`)}" aria-label="판정 기준">ⓘ 판정 기준</span></h3>
       ${al.length?`<ul class="ovhl">${(OV.issAll?al:al.slice(0,5)).map((a,k)=>`<li><span class="ovchip ${a.cc}">${a.chip}</span><div><span class="ovissl"><span class="ovisst">${esc(a.team||'FSG 전체')}</span> · ${esc(a.nm||a.t)} <span class="ovissv">${esc(a.val||'')}</span></span><span class="ovs">${esc(a.gap||a.s)}</span></div><button type="button" data-i="${k}">${a.vl} ›</button></li>`).join('')}</ul>${al.length>5?`<button type="button" class="dsmore" id="ovIssMore" aria-expanded="${!!OV.issAll}">${OV.issAll?'5개만 보기':'모두 보기 ('+al.length+'건)'}</button>`:''}`:'<p class="ovnote">지금 확인이 필요한 항목이 없습니다.</p>'}
 </section>
   </div>
+  ${ovMixCard(act,actP,aTot,aTotP,cur.total,lab,SB,p)}
   <section class="ovcard" id="ovMapCard" style="margin-top:14px" aria-labelledby="ovmh"><h3 id="ovmh">사무소 · 팀 지도 <span class="ovscope">모든 사무소</span> <span class="ovsub" id="ovMapSub"></span></h3><div class="tmap" id="ovMap"><p class="tmmsg">지도를 불러오는 중입니다.</p></div></section>
   <div class="rptfoot">${esc(rptFoot)} · 1 / 2</div>
   ${ovEquipCard()}
