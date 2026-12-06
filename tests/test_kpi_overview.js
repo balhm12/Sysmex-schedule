@@ -198,3 +198,10 @@ assert(/function mPred\(months\)/.test(html) && /전월 동기간\(/.test(html) 
   a(/T==='inst'&&c\.kInst/.test(h)&&/T==='acad'&&c\.kAcad/.test(h),'옮긴 카드는 탭 위에');
   a(/카드마다 단위가 다름/.test(h),'단위 안내');
   console.log('wl stage5 ok'); }
+/* 작업지시서 6단계(2026-12-06): Instrument 장비 현황 맨 위 · 빈 설치 그래프 안내 · Proactive PM 커버리지 */
+{ const h=html; const a=(c,m)=>{ if(!c) throw new Error(m); };
+  a(h.indexOf('id="eqpEq"')>0&&h.indexOf('id="eqpEq"')<h.indexOf('id="insKpis"'),'장비 현황이 설치 실적보다 위');
+  a(/const B=eqBase\(\), o=opEquip\(\), E=\$\('eqpEq'\)/.test(h),'장비 현황은 eqBase·opEquip 만 읽음');
+  a(/insnone/.test(h),'설치·이전이 없으면 빈 그래프 대신 안내');
+  a(/window\.__pmcov=\{cov,A\}/.test(h)&&/dsCell\('PM 커버리지'/.test(h),'Proactive 위 칸에 PM 커버리지(운영 건전성과 같은 값)');
+  console.log('eqp/pro stage6 ok'); }

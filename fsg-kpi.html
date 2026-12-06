@@ -1225,7 +1225,7 @@ html[data-theme=dark] .ogcaution{background:#3a1f1f;border-color:#E7413E88}html[
   <section class="ovcard" id="ogMapCard" data-scr="org" style="margin-top:14px" aria-labelledby="ogmh"><h3 id="ogmh">사무소 · 팀 지도 <span class="ovsub" id="ogMapSub">색 = 값의 크기 · 위 비교 지표와 같은 값</span></h3><div class="tmap" id="ogMap"><p class="tmmsg">지도를 불러오는 중입니다.</p></div></section>
   <div class="ovtitle dstitle" data-scr="pro" id="proTitle"></div>
   <h2 class="sec" data-scr="pro">예방 서비스 핵심 지표 <small id="proSub"></small></h2>
-  <section class="ovkpi c4" id="proKpi" data-scr="pro" aria-label="예방 서비스 지표: PM, PM 비중, 고장 수리, 반복 고장 장비"></section>
+  <section class="ovkpi c4" id="proKpi" data-scr="pro" aria-label="예방 서비스 지표: PM 실적, PM 비중, PM 커버리지, 반복 고장 장비"></section>
   <h2 class="sec" data-scr="sq">서비스 품질 <small id="kpiSub"></small></h2>
   <section class="ovkpi c3" id="sqKpiQ" data-scr="sq" aria-label="서비스 품질 지표: FTFR, 재방문율, MTTR"></section>
   <section class="ovkpi c2 sub" id="sqKpiR" data-scr="sq" aria-label="재방문율 보조 지표: 수리 후 재수리율, PM 후 고장률"></section>
@@ -1324,6 +1324,8 @@ html[data-theme=dark] .ogcaution{background:#3a1f1f;border-color:#E7413E88}html[
   </section>
 
   <div class="ovtitle dstitle" data-scr="eqp" id="eqpTitle"></div>
+  <h2 class="sec" data-scr="eqp">장비 현황 <small id="eqpEqSub"></small></h2>
+  <section class="ovkpi c4" id="eqpEq" data-scr="eqp" aria-label="장비 현황: 운영 장비, 담당 지정, 담당 기관, 자산대장 등록"></section>
   <h2 class="sec" data-scr="eqp">설치 실적 · 초기 고장 <small id="insSub"></small></h2>
   <section class="ovkpi c4" id="insKpis" data-scr="eqp" aria-label="설치 실적과 설치 후 90일 내 고장"></section>
   <div class="grid" style="margin-top:16px" data-scr="eqp">
@@ -3885,7 +3887,7 @@ function serFleet(end, team){
   return res;
 }
 function last12Set(end){const s=new Set();for(let i=0;i<12;i++)s.add(shiftMonth(end,-i));return s;}
-function renderHealth(end, p){
+function renderHealth(end, p){ window.__pmcov=null;
   const ms=last12Set(end); const pmM={}; const rep12={}, touched=new Set(), pmPairs=new Set();
   for(const o of D.rows){ if(!ms.has(o.mk)) continue;
     if(o.purp==='PM') pmM[o.mk]=(pmM[o.mk]||0)+1;   /* 2026-11-17 사용자 결정: 취소만 빼고 셈(완료 처리를 안 한 실제 PM 포함) — 월간보고 엔진 pmCV 와 같은 기준 */
@@ -3900,7 +3902,7 @@ function renderHealth(end, p){
   if(SERIAL){
     const used=new Set(SERIAL.filter(s=>s.state==='사용'&&s.sn&&s.acct).map(s=>s.sn+'|'+s.acct));
     const active=[...used].filter(k=>touched.has(k)); const A=active.length; const aset=new Set(active);
-    const cov=A?[...pmPairs].filter(k=>aset.has(k)).length/A*100:null;
+    const cov=A?[...pmPairs].filter(k=>aset.has(k)).length/A*100:null; window.__pmcov={cov,A};
     const nM=p.months.filter(m=>D.months.includes(m)).length||1; const curRep=stats(p.months,null).repRows/nM; /* 월평균 — 데이터가 있는 달 수로 나눔(월간보고 v48과 같음) */
     const chronic=chronicAll.filter(k=>aset.has(k)).length;
     /* 모수 진단 — 자산대장 '사용' 중 12개월 이력과 맞은 수. S/N만 맞고 기관이 다르면 표기 불일치, 크게 모자라면 자산대장·활동 파일 확인 */
@@ -4509,16 +4511,26 @@ function renderInstall(p, team){
   const up=INSTCAL?INSTCAL.filter(e=>(e.end||e.start)>=today&&e.start<=until&&(!team||String(e.team||'').toUpperCase()===team)).sort((a,b)=>a.start.localeCompare(b.start)):null;
   $('insSub').textContent=`${p.label}, ${team||'FSG 전체'} (${pp.label} 대비)`;
   dsTitle('eqpTitle','Instrument',p,team||'FSG 전체',pp.label,isProvisional(p.months));
+  /* 작업지시서 6단계(2026-12-06): 장비 현황을 맨 위로 — 기존 eqBase·opEquip 결과만 읽음(Overview 운영 장비와 같은 값) */
+  { const B=eqBase(), o=opEquip(), E=$('eqpEq'), na=(l,c,w)=>`<div class="ovkc st wlna"><span class="ovl">${l}<em class="ovchip none">${c}</em></span><span class="ovv">–</span><span class="ovt">${w}</span></div>`;
+    if($('eqpEqSub')) $('eqpEqSub').textContent=B?`FSR 담당기관 관리표 기준${B.made?' ('+B.made+')':''} · 현재 시점 · FSG 전체(팀 필터와 무관) · 단위 대 = 모듈 1대`:'담당기관 관리표 미등록';
+    if(E) E.innerHTML=B?[
+      dsCell('운영 장비',fmt(B.total),'대','관리표 장비 대수 · 주변기기·XP·XQ·기타 제외','분야 '+EQB_FLD.filter(([k])=>B.fld[k]).map(([k])=>k+' '+fmt(B.fld[k])).join(' · '),''),
+      dsCell('담당 지정',fmt(B.asg),'대',`운영 장비의 ${B.total?Math.round(B.asg*100/B.total):0}% · 담당자가 명단에 있는 기관`,`담당 미지정 ${fmt(B.un)}대`,''),
+      dsCell('담당 기관',fmt(B.inst),'곳','관리표에 장비가 있는 기관','',''),
+      o?dsCell('자산대장 「사용」 등록',fmt(o.reg),'건','참고 · 시스템 1건·주변기기 포함이라 장비 대수와 다름',o.dup?`같은 S/N·거래처 중복 ${fmt(o.dup)}건`:'',''):na('자산대장 「사용」 등록','자산대장 미등록','자산대장을 올리면 표시')].join('')
+      :[na('운영 장비','관리표 미등록','관리자가 「담당기관 관리표」를 올리면 표시'),na('담당 지정','관리표 미등록','관리표 필요'),na('담당 기관','관리표 미등록','관리표 필요'),o?dsCell('자산대장 「사용」 등록',fmt(o.reg),'건','시스템 1건·주변기기 포함 — 장비 대수와 다름','',''):na('자산대장 「사용」 등록','자산대장 미등록','자산대장을 올리면 표시')].join(''); }
   /* 화면 통일: 설치 실적과 초기 고장(설치 후 90일 내 고장)을 맨 위 통합 패널로 — 같은 값, 새 계산 없음 */
   $('insKpis').innerHTML=[
-    dsCell('장비 설치 (CRM)', fmt(ins(cu).length), '대', `이전 설치 ${fmt(cu.length-ins(cu).length)}건 · 기관 ${fmt(new Set(cu.map(x=>x.acct)).size)}곳`, dsDelta(ins(cu).length, ins(pu).length,'대',0,pp.label), ''),
+    dsCell('장비 설치 (CRM)', fmt(ins(cu).length), '대', `이전 설치 ${fmt(cu.length-ins(cu).length)}건 · 기관 ${fmt(new Set(cu.map(x=>x.acct)).size)}곳`, dsDelta(ins(cu).length, ins(pu).length,'대',0,pp.label), '단위: 대(설치한 장비 1대 = 1) · Overview 「설치·이전」은 처리 건수(활동·참여 인원마다, 이전·철수 포함)라 이 숫자와 다릅니다'),
     (()=>{ const done=ev.filter(x=>!x.part), dF=done.filter(x=>x.f90>0).length, ing=ev.filter(x=>x.part), iF=ing.filter(x=>x.f90>0).length;
       const tip=`분모 = S/N 이 있는 설치 ${fmt(ev.length)}대(이전 설치 제외). 분자 = 설치 다음 날부터 90일 안에 고장 수리가 들어온 장비 ${fmt(f90)}대. 관찰 완료 ${fmt(done.length)}대 중 ${fmt(dF)}대, 관찰 중 ${fmt(ing.length)}대 중 ${fmt(iF)}대`;
       return `<div class="ovkc st inslink" title="${esc(tip)}" role="button" tabindex="0" onclick="insGoEF()" onkeydown="if(event.key==='Enter')insGoEF()"><span class="ovl">설치 후 90일 내 고장${!ev.length?'<span class="ovchip none">자료 없음</span>':ing.length?`<span class="ovchip warn">${done.length?'잠정':'관찰 중'}</span>`:''}</span><span class="ovv">${ev.length?f1(f90/ev.length*100):'-'}${ev.length?'<small>%</small>':''}</span><span class="ovt">${ev.length?`관찰 완료 ${fmt(done.length)}대 중 ${fmt(dF)}대 · 관찰 중 ${fmt(ing.length)}대 중 ${fmt(iF)}대`:'이 기간에 S/N 이 있는 설치가 없습니다'}</span><span class="ovd">${ing.length&&!done.length?'90일이 지나지 않아 아직 확정할 수 없습니다':'목표 없음'}</span><span class="ovh">분모: S/N 있는 설치 ${fmt(ev.length)}대 · 설치 다음 날부터 90일</span></div>`; })(),
     dsCell('설치 예정 (한 달)', up?fmt(up.length):'-', up?'건':'', up?`설치일정표 참고 · ${today.slice(5).replace('-','.')} ~ ${until.slice(5).replace('-','.')}`:(INSTCAL_INFO.state==='loading'?'설치일정표 불러오는 중':'설치일정표를 불러오지 못했습니다'), up?`이전설치 ${fmt(up.filter(e=>e.category==='relocation').length)}건 · 집계에는 들어가지 않음`:'', ''),
     dsCell('다른 팀 지원 설치', fmt(cu.filter(x=>x.other).length), '건', '설치한 사람의 팀 ≠ 기관 담당 팀 · 누르면 목록', '', '').replace('class="ovkc st"','class="ovkc st inslink" role="button" tabindex="0" onclick="insGoEF(\'other\')" onkeydown="if(event.key===\'Enter\')insGoEF(\'other\')"'),
   ].join('');
-  /* 담당 팀별 */
+  /* 담당 팀별 — 설치·이전이 하나도 없으면 빈 그래프 대신 안내(작업지시서 6단계) */
+  { const cvx=$('cInsTeam')&&$('cInsTeam').parentElement; if(cvx){ cvx.hidden=!cu.length; let m=cvx.parentElement.querySelector('.insnone'); if(!m){ m=document.createElement('p'); m.className='empty-note insnone'; cvx.after(m); } m.hidden=!!cu.length; m.textContent=cu.length?'':`${p.label} · ${team||'FSG 전체'}에는 CRM 설치·이전 설치 기록이 없습니다(0대).`; } }
   const tk=team?[team]:TEAMS, by=t=>cu.filter(x=>x.atm===t);
   upsert('cInsTeam',{type:'bar',data:{labels:tk,datasets:[
     {label:'설치 (담당 팀이 설치)',data:tk.map(t=>ins(by(t)).filter(x=>!x.other).length),backgroundColor:'#005BAC',stack:'a'},
@@ -6026,7 +6038,8 @@ function renderProTop(p,team,pp,prov,scope,cur,prv){
   const cv=window.__pmcv;
   $('proKpi').innerHTML=dsCell('PM 실적',fmt(cur.pm),'건','PM 월별 편차는 아래 「상세」',dsDelta(cur.pm,prv.pm,'건',0,lab),'')+
     dsCell('PM 비중',f1(cur.idx),'%','PM ÷ (PM + 고장 수리) · 목표 없음',dsDelta(cur.idx,prv.idx,'%p',1,lab),'')+
-    dsCell('고장 수리',fmt(cur.rep),'건','목표 없음',dsDelta(cur.rep,prv.rep,'건',0,lab),'')+
+    (()=>{ const C=window.__pmcov; if(!C||C.cov==null) return `<div class="ovkc st wlna"><span class="ovl">PM 커버리지<em class="ovchip none">자산대장 미등록</em></span><span class="ovv">–</span><span class="ovt">자산대장을 올리면 가동 장비 중 PM 받은 비율을 계산</span></div>`;
+      const st=tgSt(C.cov,TARGET_PMCOV,true); return dsCell('PM 커버리지',f1(C.cov),'%',`목표 ${TARGET_PMCOV}% 이상 · 가동 장비 ${fmt(C.A)}대 중 12개월 안에 PM`,`FSG 전체 · 최근 12개월 (팀 필터와 무관) · 고장 수리 ${fmt(cur.rep)}건(${lab} ${fmt(prv.rep)}건)`,'',st.chip?`<span class="ovchip ${st.st}">${st.chip}</span>`:''); })()+
     dsCell('반복 고장 장비',fmt(ch.chronic),'대','12개월 내 3회 이상 고장',SERIAL?'자산대장 사용 장비 기준':'자산대장 미등록 · CRM 이력 기준','누르면 Service Quality 반복 고장 장비 목록').replace('class="ovkc st"','class="ovkc st inslink" role="button" tabindex="0" onclick="goSqChr()" onkeydown="if(event.key===\'Enter\')goSqChr()"');
   /* PM 월별 건수와 평균선 (renderHealth 가 센 PM — 취소 제외, 전사 12개월) */
   { const P=window.__pmM; if(P&&P.v&&P.v.length&&$('cPm')){ const mean=P.v.reduce((a,b)=>a+b,0)/P.v.length;
