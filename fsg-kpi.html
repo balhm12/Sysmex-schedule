@@ -3949,7 +3949,7 @@ function drawErr(rows){
   const r=lastErrRows.filter(o=>!fam||o.fam===fam); const c={}; let unk=0;
   r.forEach(o=>{ if(o.ek==='미기재'||o.ek==='others'){unk++;return;} c[o.ek]=(c[o.ek]||0)+1; });
   const k=Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,12);
-  $('errNote').textContent=r.length?`미기재·Others ${(unk/r.length*100).toFixed(0)}% 제외`:'고장 수리 건이 없습니다';
+  $('errNote').textContent=r.length?`CRM 입력 품질: 고장 수리 ${fmt(r.length)}건 중 Error 1 미기재·Others ${fmt(unk)}건(${(unk/r.length*100).toFixed(0)}%) — 그래프에서 제외`:'고장 수리 건이 없습니다';
   upsert('cErr',{type:'bar',data:{labels:k.map(e=>{const s=D.errDisp[e]||e;return s.length>32?s.slice(0,31)+'…':s;}),datasets:[{label:'건수',data:k.map(e=>c[e]),backgroundColor:'#005BAC'}]},
     options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{callbacks:{title:it=>D.errDisp[k[it[0].dataIndex]],label:x=>`${fmt(x.raw)}건 (${(x.raw/r.length*100).toFixed(1)}%)`}}},
       scales:{x:axis({beginAtZero:true}),y:axis({grid:{display:false},ticks:{color:css('--text'),autoSkip:false}})}}});
@@ -4457,9 +4457,9 @@ function renderFamTrend(p, team){
       scales:{x:axis({grid:{display:false}}),y:axis({beginAtZero:true,ticks:{color:css('--text'),callback:v=>km==='rev'?v+'%':v}})}}});
   const k=$('fFtMet').value||'rev', fmtV=v=>v==null?'-':k==='n'?fmt(v):k==='rev'?f1(v)+'%':v.toFixed(2);
   const list=['전체'].concat(fams);
-  $('ftTblNote').textContent=k==='rev'?`빨강 = 목표 ${TARGET_REV}% 초과 · 기록이 5건 미만인 칸은 '-'`:k==='rate'?'가동 10대 미만 장비군은 \'-\'':'';
+  $('ftTblNote').textContent=k==='rev'?`빨강 = 목표 ${TARGET_REV}% 초과(배경이 진할수록 많이 넘음) · 재방문율 = 장비군 안 (재방문 ÷ 고장 수리+PM) 행 합계 — 위 공식 재방문율(거래처 평균)과 계산 단위가 달라 값이 다를 수 있음 · 기록이 5건 미만인 칸은 '-'`:k==='rate'?'가동 10대 미만 장비군은 \'-\'':'';
   $('tFamTrend').innerHTML=`<thead><tr><th>장비군</th>${B.map(b=>`<th class="num">${b.label}${b.prov?'◆':''}</th>`).join('')}<th class="num">가동 대수</th></tr></thead><tbody>`+
-    list.map(f=>`<tr${f==='전체'?' class="tot"':''}><td>${f==='전체'?'전체 장비':esc(f)}</td>${B.map(b=>{const v=val(b,f,k); return `<td class="num${k==='rev'&&v!=null&&v>TARGET_REV?' bad':''}">${fmtV(v)}</td>`;}).join('')}<td class="num">${fmt(B[B.length-1].fl[f]||0)}대</td></tr>`).join('')+'</tbody>';
+    list.map(f=>`<tr${f==='전체'?' class="tot"':''}><td>${f==='전체'?'전체 장비':esc(f)}</td>${B.map(b=>{const v=val(b,f,k), ov=k==='rev'&&v!=null&&v>TARGET_REV; return `<td class="num${ov?' bad':''}"${ov?` style="background:rgba(231,65,62,${Math.min(.32,.08+(v-TARGET_REV)/TARGET_REV*.24).toFixed(2)})"`:''}>${fmtV(v)}</td>`;}).join('')}<td class="num">${fmt(B[B.length-1].fl[f]||0)}대</td></tr>`).join('')+'</tbody>';
 }
 
 /* ===== 설치 (2026-10-22 사용자 결정): 집계 기준은 CRM 설치 기록. 설치일정표(같은 Firebase의 schedule-overrides)는 참고용 —
