@@ -6209,6 +6209,15 @@ function wlAcadUnitHtml(months){
     ${wlTbl(['팀 · 사무소','인원','학술 요청','전체 처리','학술 비중','1인당 학술','Calibration·Data 비교'],rows)}</div></section>`; }
 /* ---------- 그리기 ---------- */
 const wlF=v=>v==null?'-':Math.round(v).toLocaleString('ko-KR'), wlP=(a,b)=>b?(a*100/b).toFixed(1):null, wlH=m=>m==null?'-':(m/60).toLocaleString('ko-KR',{maximumFractionDigits:0});
+/* 작업지시서 5단계: Workload 위 카드용 — 사람 단위 자료(인사 연장근무·이동거리)를 팀(없으면 FSG) 구성원 합으로. 직원 화면에는 자료가 없어 「–」 */
+function wlPeople(team){ return ROSTER.filter(r=>r[0]!=='김민결'&&(!team||r[1]===team)).map(r=>r[0]); }
+function wlHrSum(ppl,months){ const H=HRDATA&&HRDATA.h; if(!H) return {none:true,h:0,n:0};
+  const cov=months.filter(m=>Object.keys(H).filter(n=>H[n]&&H[n][m]!=null).length>=5); let h=0,n=0;
+  ppl.forEach(p=>{ const x=H[p]; if(!x) return; let s=0,any=false; months.forEach(m=>{ if(x[m]!=null){ s+=+x[m]||0; any=true; } }); if(any){ h+=s; n++; } });
+  return {none:!cov.length,part:cov.length>0&&cov.length<months.length,h,n}; }
+function wlMoveSum(ppl,months){ const M=typeof moveData==='function'?moveData():null; if(!M) return null; let km=0,n=0,days=0;
+  ppl.forEach(p=>{ const x=M.per[p]; if(!x) return; let k=0; Object.keys(x).forEach(mk=>{ if(months.includes(mk)){ k+=x[mk].km; days+=x[mk].days; } }); if(Object.keys(x).length){ km+=k; n++; } });
+  return {km,n,days}; }
 function wlNA(label,why){ return `<div class="ovkc st wlna"><span class="ovl">${label}<em class="ovchip none">데이터 미확보</em></span><span class="ovv">–</span><span class="ovt">${why}</span></div>`; }
 function wlD(c,p,unit,lab){ if(c==null||p==null) return lab+' 비교 자료 없음'; const d=c-p; if(Math.abs(d)<0.05) return lab+'과 같음'; return lab+' 대비 '+(d>0?'▲ ':'▼ ')+(Number.isInteger(d)?Math.abs(d).toLocaleString('ko-KR'):Math.abs(d).toFixed(1))+unit; }
 function wlMix(rows){ return rows.map(r=>{ const t=r.day+r.night+r.hol; if(!t) return `<div class="dsmix"><span class="ovhn">${esc(r.n)}</span><span class="dsmt"></span><span class="ovhv">0건</span></div>`;
@@ -6241,24 +6250,38 @@ function renderWl(){
   const acKey=x=>[...x.src].sort().join('+')||'-', acOk=x=>!!(x&&ac&&!(x.gap&&x.gap.wait)&&acKey(x)===acKey(ac));
   const acWait=ac&&ac.gap&&ac.gap.wait, acNone=acWait&&ac.gap.none, acChip=acWait?`<em class="ovchip ${acNone?'none':'warn'}">${acNone?'집계 대기':'일부 반영'}</em>`:'';
   let h=`<div class="ovtitle dstitle"><div><h2>Workload</h2><p>${esc(p.label)} · ${esc(team||'FSG 전체')} · 비교 ${esc(pp.label)} · 시간대 평일 08~18시 = 주간 · 데이터 기준일 ${esc((D.excl&&D.excl.cut)||'-')}</p></div>${ADMIN?'<span class="ovtools"><button type="button" class="dsbtn" id="wlInstBtn">기관 분류 관리</button></span>':''}</div>`;
-  h+=`<h2 class="sec">업무부하 요약 <span class="ovchip none">단위: 방문(현장 출동 횟수)</span> <small>같은 병원·같은 날 이어진 활동 = 1건 · Productivity 처리 건수와 다름 · 학술 = FS Portal 집계 · 많다고 좋은 실적이 아님</small></h2><section class="ovkpi c3 wlk" aria-label="업무부하 핵심 지표">`;
+  h+=`<h2 class="sec">업무부하 요약 <span class="ovchip none">카드마다 단위가 다름 — 서로 더하지 않음</span> <small>방문 = 같은 병원·같은 날 이어진 활동 1건(Organization 처리 건수와 다름) · 시간 · km · 학술 = FS Portal 집계 · 많다고 좋은 실적이 아님</small></h2><section class="ovkpi c3 wlk" aria-label="업무부하 핵심 지표">`;
+  /* 작업지시서 5단계(2026-12-06): 위 핵심 카드 = 전체 방문 · 야간·휴일 방문 · 정규근무 외 · 인사 OT · 이동거리 · 학술 응대(카드마다 단위가 달라 서로 더하지 않음).
+     수탁기관 카드는 「기관 유형」 탭, CRM 학술 요청 비중·야간 학술 응대는 「학술 응대」 탭 위로 옮김(계산 그대로) */
+  const ppl=wlPeople(team), hr=wlHrSum(ppl,p.months), hrp=wlHrSum(ppl,pp.months), hry=wlHrSum(ppl,yoy.months), mv=wlMoveSum(ppl,p.months), mvp=wlMoveSum(ppl,pp.months), mvy=wlMoveSum(ppl,yoy.months);
+  const mLab=pp.months.tTo?'전월(한 달 전체)':pp.label, yLab=pp.months.tTo?'전년 같은 달(한 달 전체)':yoy.label.replace('전년 같은 기간','전년');   /* 인사 연장근무·이동거리는 월 단위 자료라 진행 중인 달도 한 달 전체끼리 */
+  const nh=A.all.night+A.all.hol, nhp=Ap.all.night+Ap.all.hol, nhy=Ay.all.night+Ay.all.hol;
+  h+= dsCell('전체 방문',wlF(A.all.n),'건','공동 방문 '+wlF(A.q.joint)+'건 포함',two(wlD(A.all.n,Ap.all.n,'건',pp.label),wlD(A.all.n,Ay.all.n,'건',yoy.label.replace('전년 같은 기간','전년'))),'단위: 방문(같은 병원·같은 날 이어진 활동 = 1건, 원격·사내 제외)');
+  h+= dsCell('야간·휴일 방문',wlF(nh),'건','평일 야간 '+wlF(A.all.night)+' · 주말·공휴일 '+wlF(A.all.hol)+' · 전체의 '+(wlP(nh,A.all.n)||'-')+'%',two(wlD(nh,nhp,'건',pp.label),wlD(nh,nhy,'건',yoy.label.replace('전년 같은 기간','전년'))),'단위: 방문 · 평일 18~08시에 걸친 방문 + 주말·공휴일 방문');
+  h+= dsCell('정규근무 외 작업시간',wlH(offH),'시간',`참여 인원 × 작업시간 · 이동 제외`,two(wlD(Math.round(offH/60),Math.round(Ap.all.off/60),'시간',pp.label),wlD(Math.round(offH/60),Math.round(Ay.all.off/60),'시간',yoy.label.replace('전년 같은 기간','전년'))),'평일 18~08시·주말 CRM 작업');
+  h+= !HRDATA? wlNA('인사 연장근무',STAFF?'직원용 화면에는 개인 근태 자료가 없음':'인사 연장근무 파일을 아직 올리지 않음') : hr.none? wlNA('인사 연장근무','선택 기간에 인사 연장근무 자료가 없음(미집계)') : dsCell('인사 연장근무',wlF(Math.round(hr.h)),'시간',(hr.part?'일부 달만 반영 · ':'')+wlF(hr.n)+'명 · 1인당 '+(hr.n?(hr.h/hr.n).toFixed(1):'-')+'시간',two(wlD(Math.round(hr.h),hrp.none?null:Math.round(hrp.h),'시간',mLab),wlD(Math.round(hr.h),hry.none?null:Math.round(hry.h),'시간',yLab)),'단위: 시간 · 인사 「연장근무」 자료(월 단위) · CRM 정규근무 외 작업시간과 다른 자료라 더하지 않음');
+  h+= !mv? wlNA('이동거리',STAFF?'직원용 화면에는 거주지 좌표가 없음':'이동거리 좌표 자료를 아직 올리지 않음') : dsCell('이동거리',wlF(Math.round(mv.km)),'km',wlF(mv.n)+'명 · 1인당 '+(mv.n?wlF(Math.round(mv.km/mv.n)):'-')+'km · 출동일 '+wlF(mv.days)+'일',two(wlD(Math.round(mv.km),mvp?Math.round(mvp.km):null,'km',mLab),wlD(Math.round(mv.km),mvy?Math.round(mvy.km):null,'km',yLab)),'단위: km · 집→방문 기관→집 직선 경로 추정(거주지 자료가 있는 사람만, 제주 제외)');
   h+= !ac? wlNA('학술 응대','학술 자료를 아직 올리지 않음') : acNone? wlNA('학술 응대',acadGapTxt(ac.gap)) : dsCell('학술 응대',wlF(ac.n),'건',two(srcTxt,'주간 '+wlF(ac.day)+' · 야간 '+wlF(ac.night)+' · 주말 '+wlF(ac.hol)),acWait?acadGapTxt(ac.gap):two(wlD(ac.n,acOk(acp)?acp.n:null,'건',pp.label),wlD(ac.n,acOk(acy)?acy.n:null,'건',yoy.label.replace('전년 같은 기간','전년'))),'문의 응대 건수 기준 — Talk 글 수(~'+ACAD_MD(ACAD_TALK_END)+')·Slack 접수 건('+ACAD_MD(ACAD_CUT)+'~) · CRM 학술 요청(처리 건수)과 합산하지 않음',acChip);
+  h+=`</section>`;
+  /* 옮긴 카드(작업지시서 5단계) — 탭 위에 그대로 */
+  let kAcad='', kInst='';
+  { let h='';
   const cr=wlAcadCrm(p.months,team), crp=wlAcadCrm(pp.months,team), cry=wlAcadCrm(yoy.months,team), r1=v=>v==null?null:Math.round(v*10)/10;
   h+= !cr.has? wlNA('CRM 학술 요청 비중','CRM 자료에 양식 타입이 없음 — CRM 을 다시 올리면 계산') : dsCell('CRM 학술 요청 비중',cr.share==null?'-':cr.share.toFixed(1),'%',`CRM 학술 요청 ${wlF(cr.n)} / ${wlF(cr.tot)}건 · Calibration·Data 비교 ${wlP(cr.cal,cr.n)||'-'}%`,two(wlD(r1(cr.share),r1(crp.share),'%p',pp.label),wlD(r1(cr.share),r1(cry.share),'%p',yoy.label.replace('전년 같은 기간','전년'))),'처리 건수 기준 · CRM 양식 타입 「학술 요청」 · 전화 응대(왼쪽)와 다른 자료');
   h+= !ac? wlNA('야간·주말 학술 응대','학술 자료 미확보') : acNone? wlNA('야간·주말 학술 응대',acadGapTxt(ac.gap)) : dsCell('야간·주말 학술 응대',wlF(ac.night+ac.hol),'건','전체의 '+(wlP(ac.night+ac.hol,ac.n)||'-')+'%',acWait?acadGapTxt(ac.gap):two(wlD(ac.night+ac.hol,acOk(acp)?(acp.night+acp.hol):null,'건',pp.label),wlD(ac.night+ac.hol,acOk(acy)?(acy.night+acy.hol):null,'건',yoy.label.replace('전년 같은 기간','전년'))),'평일 18~08시·주말·공휴일',acChip);
+  kAcad=h; h='';
   h+= wlOn()? dsCell('수탁기관 방문 비중',labShare==null?'-':labShare,'%',`${wlF(lab.n)} / ${wlF(cls)}건 · 미분류 ${wlF(A.type[''].n)}건 제외`,two(wlD(labShare&&+labShare,labShareP&&+labShareP,'%p',pp.label),wlD(labShare&&+labShare,labShareY&&+labShareY,'%p',yoy.label.replace('전년 같은 기간','전년'))),'기관 유형 = 관리자 지정') : wlNA('수탁기관 방문 비중','기관 분류를 아직 지정하지 않음');
   h+= wlOn()? dsCell('수탁기관 야간 방문',wlF(lab.night),'건',`주말 ${wlF(lab.hol)}건 · 야간 ${wlP(lab.night,lab.n)||'-'}%`,two(wlD(lab.night,Ap.type.lab.night,'건',pp.label),wlD(lab.night,Ay.type.lab.night,'건',yoy.label.replace('전년 같은 기간','전년'))),'평일 18~08시에 걸친 방문') : wlNA('수탁기관 야간 방문','기관 분류 미지정');
-  h+= dsCell('정규근무 외 작업시간',wlH(offH),'시간',`참여 인원 × 작업시간 · 이동 제외`,two(wlD(Math.round(offH/60),Math.round(Ap.all.off/60),'시간',pp.label),wlD(Math.round(offH/60),Math.round(Ay.all.off/60),'시간',yoy.label.replace('전년 같은 기간','전년'))),'평일 18~08시·주말 CRM 작업');
-  h+=`</section>`;
+  kInst=h; }
   const TABS=[['sum','요약'],['unit','팀·사무소'],['acad','학술 응대'],['inst','기관 유형'],['reg','지역'],['grp','5대 수탁기관']];   /* 팀·사무소 = 사무소별 방문·야간·주말·수탁기관 (2026-11-16 작업지시서 v2: Organization 에서 옮겨 옴) */
   h+=`<div class="ovseg ovscroll wltabs" role="tablist" aria-label="분석 영역">${TABS.map(([k,n])=>`<button type="button" role="tab" data-t="${k}" aria-selected="${WL.tab===k}" aria-pressed="${WL.tab===k}">${n}</button>`).join('')}</div><div id="wlBody"></div>`;
   el.innerHTML=h;
-  /* v3.2: 요약 KPI — 숫자 크게, 긴 집계 기준(설명 줄)은 칸의 마우스 설명(툴팁)으로 옮기고 ⓘ 표시만 */
-  el.querySelectorAll('.ovkpi .ovkc').forEach(c=>{ const d=c.querySelector('.ovh'); if(!d) return; const t=d.textContent.trim(); d.remove(); if(!t) return; c.title=t; const l=c.querySelector('.ovl'); if(l&&!l.querySelector('.wlinfo')) l.insertAdjacentHTML('beforeend',`<span class="wlinfo" aria-label="집계 기준: ${esc(t)}">ⓘ</span>`); });
-  const ctx={p,pp,team,V,A,ac,m12,all,lab};
+  const ctx={p,pp,team,V,A,ac,m12,all,lab,kAcad,kInst};
   el.querySelectorAll('.wltabs button').forEach(b=>b.onclick=()=>{ WL.tab=b.dataset.t; renderWl(); });
   const ib=$('wlInstBtn'); if(ib) ib.onclick=()=>wlInstEditor(all);
   wlBody(ctx);
+  /* v3.2: 요약 KPI — 숫자 크게, 긴 집계 기준(설명 줄)은 칸의 마우스 설명(툴팁)으로 옮기고 ⓘ 표시만 */
+  el.querySelectorAll('.ovkpi .ovkc').forEach(c=>{ const d=c.querySelector('.ovh'); if(!d) return; const t=d.textContent.trim(); d.remove(); if(!t) return; c.title=t; const l=c.querySelector('.ovl'); if(l&&!l.querySelector('.wlinfo')) l.insertAdjacentHTML('beforeend',`<span class="wlinfo" aria-label="집계 기준: ${esc(t)}">ⓘ</span>`); });
 }
 /* 사무소별 업무부하(방문 기준) — 예전 Workload 「조직」 탭. 조직 비교는 Organization 한 곳에 둔다(2026-11-16, A안) */
 function wlOfficeHtml(team){
@@ -6273,6 +6296,8 @@ function wlOfficeHtml(team){
 function wlMonthSeries(all,m12,team,fn){ const s=new Set(m12), by={}; all.forEach(v=>{ if(!s.has(v.mk)||(team&&!v.teams.has(team))) return; const k=fn(v); if(k==null) return; (by[k]||(by[k]={}))[v.mk]=(by[k][v.mk]||0)+1; }); return by; }
 function wlBody(c){
   const b=$('wlBody'), {A,ac,m12,all,team,lab}=c, T=WL.tab; let h='';
+  if(T==='acad'&&c.kAcad) h+=`<section class="ovkpi c3 wlk" aria-label="학술 업무 지표">${c.kAcad}</section>`;
+  if(T==='inst'&&c.kInst) h+=`<section class="ovkpi c3 wlk" aria-label="수탁기관 지표">${c.kInst}</section>`;
   const typeRow=(n,o)=>({n,day:o.day,night:o.night,hol:o.hol});
   if(T==='sum'){
     const L=A.type.lab, Hh=A.type.hosp, rl=L.n?L.night/L.n:null, rh=Hh.n?Hh.night/Hh.n:null, conc=(rl!=null&&rh)?(rl/rh):null;
