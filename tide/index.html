@@ -371,15 +371,15 @@ function drawBackdrop(camX, stage){
   }
 }
 
-function drawSub(px, py, hold, size){
+function drawSub(px, py, hold, size, skin = skins.find(item => item.id === journal.skin), angle = hold ? -Math.PI / 4 : Math.PI / 4){
   ctx.save();
   ctx.translate(px, py);
-  ctx.rotate(hold ? -Math.PI / 4 : Math.PI / 4);
+  ctx.rotate(angle);
   ctx.scale(size, size);
   const hull = ctx.createLinearGradient(0, -9, 0, 8);
-  hull.addColorStop(0, '#ffecd0');
-  hull.addColorStop(.5, '#e5d8b6');
-  hull.addColorStop(1, '#906746');
+  hull.addColorStop(0, skin.top);
+  hull.addColorStop(.5, skin.body);
+  hull.addColorStop(1, skin.low);
   ctx.beginPath();
   ctx.moveTo(-11, -6);
   ctx.quadraticCurveTo(4, -4, 14, -5);
@@ -486,6 +486,7 @@ function drawWorld(L, camX, o){
     if (p.kind === 'b'){ ctx.strokeStyle = `rgba(210,250,255,${al * 0.7})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x - camX, p.y, p.s, 0, 7); ctx.stroke(); }
     else { ctx.globalAlpha = al; ctx.fillStyle = '#bff'; ctx.fillRect(p.x - camX - p.s / 2, p.y - p.s / 2, p.s, p.s); ctx.globalAlpha = 1; }
   }
+  if (o.expedition) drawDiveWorld(camX, px);
   if (o.showPlayer) drawSub(px, o.py, o.hold, 1 - 0.4 * (o.mini || 0));
 }
 function vignette(){
@@ -510,16 +511,249 @@ function drawDemo(){
   vignette();
 }
 
+/* ============ 탐험 모드 ============ */
+const EXPEDITION_KEY = 'tide-runner-expedition-v1';
+const specimens = [
+  {id:'jelly', name:'보름달물해파리', latin:'Aurelia aurita', habitat:'연안의 잔잔한 수역', note:'투명한 몸으로 물결을 따라 표류합니다.'},
+  {id:'nautilus', name:'앵무조개', latin:'Nautilus pompilius', habitat:'열대 암초의 깊은 경사면', note:'나선형 껍데기의 방으로 부력을 조절합니다.'},
+  {id:'shadow', name:'심연 포식자', latin:'TIDE RUNNER · 가상 생물', habitat:'현무암 심해', note:'탈출에 성공하면 추격 기록이 도감에 등록됩니다.'}
+];
+const specimenArt = specimens.map(entry => loadArt(entry.id));
+const skins = [
+  {id:'ivory', name:'만타', top:'#ffecd0', body:'#e5d8b6', low:'#906746', need:0},
+  {id:'reef', name:'산호', top:'#ffe0b0', body:'#d88b60', low:'#66394a', need:1},
+  {id:'abyss', name:'심연', top:'#cbd9ff', body:'#7c9dc8', low:'#263b63', need:3}
+];
+const journal = {found:[], skin:'ivory', dives:0, hidden:0, escapes:0};
+try {
+  const old = JSON.parse(localStorage.getItem(EXPEDITION_KEY));
+  if (old && typeof old === 'object'){
+    journal.found = specimens.filter(entry => Array.isArray(old.found) && old.found.includes(entry.id)).map(entry => entry.id);
+    for (const key of ['dives','hidden','escapes']) if (Number.isSafeInteger(old[key]) && old[key] >= 0) journal[key] = old[key];
+    if (skins.some(skin => skin.id === old.skin && journal.found.length >= skin.need)) journal.skin = old.skin;
+  }
+} catch {}
+function saveJournal(){
+  try { localStorage.setItem(EXPEDITION_KEY, JSON.stringify(journal)); } catch {}
+}
+function discover(id){
+  if (journal.found.includes(id)) return;
+  journal.found.push(id);
+  saveJournal();
+  sfx.cp();
+}
+const FORK = 2400;
+const SONAR_RANGE = 1150;
+const samples = [
+  {x:1150, offset:5, id:'jelly'},
+  {x:3650, offset:-6, id:'nautilus', secret:true}
+];
+const escapeBoosts = [850, 1750, 2650, 3550, 4450].map((x, i) => ({x, offset:i % 2 ? 52 : -52}));
+let selectedSpecimen = 0;
+function newDive(chase){
+  return {chase, route:null, revealed:false, pulse:0, cooldown:0, found:new Set(), distance:160, boost:0, message:'', notice:0};
+}
+function waterCurrent(x){
+  return 83 * (zoneBlend(x, 750, 1750) - zoneBlend(x, 3050, 4230));
+}
+function zoneBlend(x, start, end){
+  const amount = clamp(Math.min(x - start, end - x) / 220, 0, 1);
+  return amount * amount * (3 - 2 * amount);
+}
+function expeditionLevel(dive){
+  const c = {...LEVELS[dive.chase ? 2 : 0], name:dive.chase ? '심연 탈출' : '해초 협곡 탐험', en:dive.chase ? 'ABYSS ESCAPE' : 'KELP EXPEDITION', mini:[], fast:[]};
+  const cAt = x => H / 2 + Math.sin(Math.max(x, 0) / 470) * (dive.chase ? 67 : 39) - (dive.route === 'secret' ? 106 * zoneBlend(x, FORK, 4950) : 0);
+  const gapAt = x => dive.chase ? 250 - 45 * zoneBlend(x, 2250, 4500) : 336 - 100 * zoneBlend(x, 2650, 4700);
+  const noHazard = () => false;
+  const hints = dive.chase ? [] : [{x:430,t:'해류 화살표가 흐름을 알려줘요'}];
+  return {c, LEN:dive.chase ? 5350 : 5650, cAt, gapAt, hints, spikes:[], saws:[], corals:[], mines:[], gates:[],
+    ceilAt:x => cAt(x) - gapAt(x) / 2,
+    floorAt:x => cAt(x) + gapAt(x) / 2,
+    speedAt:() => dive.chase ? 390 : 325,
+    zoneF:() => 0, hitSpike:noHazard, hitSaw:noHazard, hitCoral:noHazard, hitMine:noHazard};
+}
+function openExpedition(chase){
+  go(() => {
+    G.expedition = newDive(chase);
+    G.L = expeditionLevel(G.expedition);
+    G.lv = G.L.c.id;
+    G.practice = false; G.paused = false; G.attempts = 1; G.runT = 0; G.cps = [];
+    G.down = false; G.flash = 0; G.shake = 0;
+    placeStart(); G.mode = 'ready'; scene = 'game'; beatReset();
+  });
+}
+function sonar(){
+  const dive = G.expedition;
+  if (scene !== 'game' || G.mode !== 'play' || G.paused || !dive || dive.chase || dive.cooldown > 0) return;
+  dive.pulse = 0.85;
+  dive.cooldown = 1.65;
+  if (!dive.route && G.wx >= FORK - SONAR_RANGE && G.wx < FORK){
+    dive.revealed = true;
+    reportDive('숨은 입구 발견 · 위쪽 표식을 통과하세요');
+  } else {
+    reportDive(dive.route ? '분기를 통과했습니다' : '반응 없음 · 분기에 가까워지면 다시 탐지하세요');
+  }
+  sfx.cp();
+}
+function reportDive(message){
+  G.expedition.message = message;
+  G.expedition.notice = 2.4;
+}
+function stepExpedition(previousX, dt){
+  const dive = G.expedition;
+  dive.cooldown = Math.max(0, dive.cooldown - dt);
+  dive.pulse = Math.max(0, dive.pulse - dt);
+  dive.notice = Math.max(0, dive.notice - dt);
+  if (!dive.chase && !dive.route && previousX < FORK && G.wx >= FORK){
+    dive.route = dive.revealed && Math.abs(G.wy - (G.L.cAt(FORK) - 88)) <= 58 ? 'secret' : 'main';
+    reportDive(dive.route === 'secret' ? '숨은 통로 진입' : '일반 통로 진입');
+  }
+  for (const sample of dive.chase ? escapeBoosts : samples){
+    if (dive.found.has(sample.x) || (sample.secret && dive.route !== 'secret')) continue;
+    if (Math.abs(G.wx - sample.x) > 28 || Math.abs(G.wy - G.L.cAt(sample.x) - sample.offset) > 39) continue;
+    dive.found.add(sample.x);
+    if (dive.chase){
+      dive.distance = Math.min(250, dive.distance + 86);
+      dive.boost = 0.95;
+      reportDive('추진 캡슐 회수 · 간격 확보');
+      sfx.cp();
+    } else {
+      discover(sample.id);
+      reportDive(specimens.find(entry => entry.id === sample.id).name + ' 관측 완료');
+    }
+  }
+  if (dive.chase){
+    dive.boost = Math.max(0, dive.boost - dt);
+    dive.distance -= (11 + G.wx / G.L.LEN * 30) * dt;
+    if (dive.distance <= 28) die();
+  }
+}
+function drawDiveWorld(camX, px){
+  const dive = G.expedition, L = G.L;
+  ctx.save();
+  if (!dive.chase){
+    for (let x = Math.floor(camX / 95) * 95; x < camX + W; x += 95){
+      const flow = waterCurrent(x);
+      if (Math.abs(flow) < 12) continue;
+      const y = L.cAt(x) + Math.sin(x * .05 + T * 2) * 50;
+      txt(flow > 0 ? '↓' : '↑', x - camX, y, 26, 'rgba(163,224,215,.63)');
+    }
+    if (dive.revealed && !dive.route && FORK - camX < W + 50){
+      const x = FORK - camX, y = L.cAt(FORK) - 88;
+      rr(x - 29, y - 57, 58, 114, 12);
+      ctx.strokeStyle = '#e6ab59'; ctx.lineWidth = 3; ctx.setLineDash([7,5]); ctx.stroke(); ctx.setLineDash([]);
+      txt('숨은 입구', x, y - 73, 19, '#ffe2a6', 'center', 800, '#000');
+    }
+    if (dive.pulse > 0){
+      ctx.beginPath(); ctx.arc(px, G.wy, (0.85 - dive.pulse) * 610 + 12, 0, 7);
+      ctx.strokeStyle = `rgba(162,239,219,${dive.pulse * .9})`; ctx.lineWidth = 3; ctx.stroke();
+    }
+  } else {
+    const x = px - dive.distance, y = L.cAt(camX + x);
+    const shadow = ctx.createRadialGradient(x, y, 4, x, y, 108);
+    shadow.addColorStop(0, 'rgba(0,7,15,.97)'); shadow.addColorStop(1, 'rgba(0,7,15,0)');
+    ctx.fillStyle = shadow; ctx.fillRect(x - 110, y - 110, 220, 220);
+    ctx.globalAlpha = 0.8;
+    if (specimenArt[2].naturalWidth){
+      ctx.save(); ctx.beginPath(); ctx.ellipse(x - 18, y, 89, 39, 0, 0, 7); ctx.clip();
+      coverArt(specimenArt[2], x - 113, y - 45, 190, 90); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#f1be70';
+    for (const offset of [-8, 8]){ ctx.beginPath(); ctx.ellipse(x + 21, y + offset, 4, 2, 0, 0, 7); ctx.fill(); }
+  }
+  for (const sample of dive.chase ? escapeBoosts : samples){
+    const x = sample.x - camX;
+    if (x < -55 || x > W + 55 || dive.found.has(sample.x) || (sample.secret && dive.route !== 'secret')) continue;
+    const y = L.cAt(sample.x) + sample.offset;
+    ctx.beginPath(); ctx.arc(x, y, 25 + Math.sin(T * 3) * 3, 0, 7);
+    ctx.strokeStyle = dive.chase ? '#ffd194' : '#9be9d4'; ctx.lineWidth = 2; ctx.stroke();
+    txt(dive.chase ? '»' : '◎', x, y - 1, 27, '#f4eee0');
+  }
+  ctx.restore();
+}
+function drawDiveHud(){
+  const dive = G.expedition;
+  const cx = W / 2;
+  if (dive.notice > 0) txt(dive.message, cx, 79, 19, '#ffe2a6', 'center', 800, '#000');
+  if (dive.chase){
+    txt(`추격 간격 ${Math.max(0,Math.round(dive.distance))}  ·  캡슐 ${dive.found.size}/5`, W - 17, H - 22, 19, dive.distance < 75 ? '#ffb28b' : '#f4eee0', 'right', 800, '#000');
+  } else {
+    const target = Math.max(54,44 / S);
+    const label = dive.cooldown > 0 ? `충전 ${dive.cooldown.toFixed(1)}초` : '소나 (E)';
+    button(W - 195, H - target - 13, 180, target, label, sonar, {ghost:dive.cooldown > 0, size:20});
+    if (G.wx >= FORK - SONAR_RANGE && G.wx < FORK && !dive.revealed && dive.notice <= 0){
+      txt('분기 접근 · 소나로 숨은 입구 탐지', cx, 79, 19, '#f4eee0', 'center', 800, '#000');
+    }
+  }
+}
+function drawDiveMenu(){
+  drawBackdrop(0, scene === 'hangar' ? 0 : 2);
+  const cx = W / 2;
+  if (scene === 'expeditions'){
+    txt('심해 탐험', cx, 57, 42, '#f4eee0', 'center', 900);
+    button(cx - 290, 125, 276, 172, '해초 협곡 탐험', () => openExpedition(false), {size:27});
+    button(cx + 14, 125, 276, 172, '심연 탈출', () => openExpedition(true), {size:27, ghost:true});
+    txt('해류 · 소나 · 숨은 통로', cx - 152, 326, 19, '#dde6d7');
+    txt('추진 캡슐로 추격 거리 확보', cx + 152, 326, 19, '#dde6d7');
+    txt(`협곡 완주 ${journal.dives}   ·   숨은 통로 ${journal.hidden}   ·   심연 탈출 ${journal.escapes}`, cx, 395, 19, '#f4eee0');
+  } else if (scene === 'codex'){
+    const entry = specimens[selectedSpecimen], known = journal.found.includes(entry.id);
+    txt(`해양 생물 도감  ${journal.found.length}/${specimens.length}`, cx, 50, 36, '#f4eee0', 'center', 900);
+    panel(cx - 305, 89, 610, 333, 185, .89);
+    if (known) coverArt(specimenArt[selectedSpecimen], cx - 282, 113, 257, 272);
+    else txt('미발견', cx - 154, 249, 32, '#bacacf');
+    txt(known ? entry.name : '미확인 생물', cx + 5, 150, 27, '#f4eee0', 'left');
+    if (known){
+      txt(entry.latin, cx + 5, 190, 17, '#9bd5ce', 'left');
+      txt(entry.habitat, cx + 5, 228, 17, '#f4eee0', 'left');
+      wrapDiveText(entry.note, cx + 5, 268, 275);
+    } else wrapDiveText(['해초 협곡에서 관측 표식에 접근하세요.','숨은 통로에 들어가 관측 표식을 찾으세요.','심연 탈출을 완주하세요.'][selectedSpecimen], cx + 5, 207, 275);
+    specimens.forEach((item, i) => button(cx + 5 + i * 86, 344, 77, 50, journal.found.includes(item.id) ? ['해파리','앵무조개','포식자'][i] : `미발견 ${i + 1}`, () => { selectedSpecimen = i; }, {ghost:selectedSpecimen !== i, size:15}));
+  } else {
+    txt('나의 탐험선', cx, 54, 42, '#f4eee0', 'center', 900);
+    skins.forEach((skin, i) => {
+      const x = cx + (i - 1) * 198, unlocked = journal.found.length >= skin.need;
+      panel(x - 93, 111, 186, 280, 185, .88);
+      drawSub(x, 194, false, 3.3, skin, 0);
+      txt(skin.name, x, 259, 25, '#f4eee0');
+      if (unlocked){
+        button(x - 75, 314, 150, 49, journal.skin === skin.id ? '선택됨' : '선택', () => { journal.skin = skin.id; saveJournal(); }, {ghost:journal.skin !== skin.id});
+      } else txt(`생물 ${skin.need}종 발견 시 잠금 해제`, x, 337, 14, '#c1d7d4');
+    });
+  }
+  button(cx - 92, 450, 184, 54, '메인 메뉴', () => go(() => { scene = 'menu'; }), {ghost:true});
+}
+function wrapDiveText(text, x, y, width){
+  ctx.font = `600 17px ${FONT}`;
+  let line = '';
+  for (const word of text.split(' ')){
+    const candidate = line ? line + ' ' + word : word;
+    if (line && ctx.measureText(candidate).width > width){
+      txt(line, x, y, 17, '#e2e9df', 'left', 600);
+      line = word;
+      y += 26;
+    } else line = candidate;
+  }
+  if (line) txt(line, x, y, 17, '#e2e9df', 'left', 600);
+}
+
 /* ============ 게임 로직 ============ */
 const tri = u => { const f = u - Math.floor(u); return f < .5 ? f * 4 - 1 : 3 - f * 4; };
 function go(fn){ if (trans) return; trans = {a:0, ph:0, fn}; }
 function openGame(lv){
   go(() => {
+    G.expedition = null;
     G.lv = lv; G.L = getLevel(lv); G.practice = wantPractice; G.attempts = 1; G.cps = []; G.runT = 0; G.paused = false;
     placeStart(); G.mode = 'ready'; scene = 'game'; beatReset();
   });
 }
 function placeStart(){
+  if (G.expedition){
+    G.expedition = newDive(G.expedition.chase);
+    G.L = expeditionLevel(G.expedition);
+    G.runT = 0;
+  }
   const c = G.practice && G.cps.length ? G.cps[G.cps.length - 1] : null;
   if (c){ G.wx = c.x; G.wy = c.y; } else { G.wx = 0; G.wy = H / 2; G.nextCp = 2500; }
   G.hold = G.down; G.trail = []; G.parts = []; G.newBest = false;
@@ -530,16 +764,25 @@ function die(){
   if (G.mode !== 'play') return;
   const pct = Math.min(99.9, G.wx / G.L.LEN * 100); G.lastPct = pct;
   G.mode = 'dead'; G.deadT = G.practice ? 0.5 : 0.8; G.flash = 0.55; G.shake = save.shake ? 0.25 : 0;
-  const arr = G.practice ? save.pbest : save.best;
-  if (pct > arr[G.lv] + 0.5 && pct > 1){ if (!G.practice) G.newBest = true; arr[G.lv] = pct; }
-  save.deaths++; persist();
+  if (!G.expedition){
+    const arr = G.practice ? save.pbest : save.best;
+    if (pct > arr[G.lv] + 0.5 && pct > 1){ if (!G.practice) G.newBest = true; arr[G.lv] = pct; }
+    save.deaths++; persist();
+  }
   for (let i = 0; i < 44; i++){ const a = Math.random() * 6.283, v = 80 + Math.random() * 380; G.parts.push({x:G.wx, y:G.wy, vx:Math.cos(a) * v, vy:Math.sin(a) * v, life:0.6 + Math.random() * 0.6, s:2 + Math.random() * 4}); }
   sfx.boom(); haptic(40);
 }
 function win(){
   G.mode = 'win'; G.winT = 0;
   G.stars = G.practice ? 0 : (G.attempts <= 3 ? 3 : G.attempts <= 12 ? 2 : 1);
-  if (!G.practice){ save.best[G.lv] = 100; save.clears[G.lv]++; save.stars[G.lv] = Math.max(save.stars[G.lv], G.stars); persist(); }
+  if (G.expedition){
+    if (G.expedition.chase){ journal.escapes++; discover('shadow'); }
+    else {
+      journal.dives++;
+      if (G.expedition.route === 'secret') journal.hidden++;
+    }
+    saveJournal();
+  } else if (!G.practice){ save.best[G.lv] = 100; save.clears[G.lv]++; save.stars[G.lv] = Math.max(save.stars[G.lv], G.stars); persist(); }
   else { save.pbest[G.lv] = 100; persist(); }
   G.conf = []; for (let i = 0; i < 90; i++) G.conf.push({x:Math.random() * W, y:-20 - Math.random() * 300, vx:(Math.random() - .5) * 60, vy:80 + Math.random() * 160, r:Math.random() * 6, vr:(Math.random() - .5) * 8, c:`hsl(${Math.random() * 360},90%,65%)`});
   sfx.win(); haptic(60);
@@ -552,8 +795,11 @@ function physStep(dt){
   G.parts = G.parts.filter(p => p.life > 0);
   if (G.mode === 'dead'){ G.deadT -= dt; if (G.deadT <= 0){ G.attempts++; respawn(); } return; }
   if (G.mode !== 'play' || G.paused) return;
-  const L = G.L, v = L.speedAt(G.wx); G.runT += dt;
+  const L = G.L, previousX = G.wx;
+  const v = L.speedAt(G.wx) + (G.expedition?.boost > 0 ? 105 : 0);
+  G.runT += dt;
   G.wx += v * dt; G.wy += (G.hold ? -1 : 1) * v * dt;
+  if (G.expedition && !G.expedition.chase) G.wy += waterCurrent(previousX) * dt;
   G.trail.push({x:G.wx, y:G.wy}); while (G.trail.length && G.trail[0].x < G.wx - 320) G.trail.shift();
   G.bubT -= dt; if (G.bubT <= 0){ G.bubT = 0.06; G.parts.push({kind:'b', x:G.wx - 10, y:G.wy + (Math.random() - .5) * 8, vx:-40 - Math.random() * 30, vy:-15 - Math.random() * 40, life:0.6, s:1.5 + Math.random() * 2}); }
   const hb = 5 - 2 * L.zoneF(L.c.mini, G.wx, 150);
@@ -562,7 +808,8 @@ function physStep(dt){
     if (!G.cps.length || G.cps[G.cps.length - 1].x < G.wx - 300) G.cps.push({x:G.wx - 150, y:L.cAt(G.wx - 150)});
     G.nextCp = G.wx + 2500;
   }
-  if (G.wx >= L.LEN) win();
+  if (G.expedition) stepExpedition(previousX, dt);
+  if (G.mode === 'play' && G.wx >= L.LEN) win();
 }
 
 /* ============ 화면 구성 ============ */
@@ -593,12 +840,13 @@ function drawMenu(){
   ctx.fillStyle = shade; ctx.fillRect(0, -oy, W, H + oy * 2);
   ctx.font = '700 75px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#f4eee0'; ctx.fillText('TIDE', x, 123); ctx.fillText('RUNNER', x, 197);
-  button(x - 134, 267, 268, 63, '잠수 시작', () => go(() => { scene = 'levels'; }), {size:24});
-  button(x - 134, 344, 126, 50, '설정', () => go(() => { scene = 'settings'; }), {ghost:true, size:18});
-  button(x + 8, 344, 126, 50, '도움말', () => go(() => { scene = 'help'; }), {ghost:true, size:18});
-  const totalStars = save.stars.reduce((total, stars) => total + stars, 0);
-  txt(`★ ${totalStars} / 9   ·   실패 ${save.deaths}회`, x, 442, 16, '#ebe0bd');
-  txt('만든 사람  손준호', x, 491, 17, '#f4eee0');
+  button(x - 134, 248, 268, 56, '잠수 시작', () => go(() => { scene = 'levels'; }), {size:24});
+  button(x - 134, 313, 268, 53, '심해 탐험', () => go(() => { scene = 'expeditions'; }), {ghost:true, size:21});
+  button(x - 134, 375, 130, 48, '생물 도감', () => go(() => { scene = 'codex'; }), {ghost:true, size:18});
+  button(x + 4, 375, 130, 48, '나의 탐험선', () => go(() => { scene = 'hangar'; }), {ghost:true, size:17});
+  button(x - 134, 430, 130, 46, '설정', () => go(() => { scene = 'settings'; }), {ghost:true, size:16});
+  button(x + 4, 430, 130, 46, '도움말', () => go(() => { scene = 'help'; }), {ghost:true, size:16});
+  txt('만든 사람  손준호', x, 504, 17, '#f4eee0');
 }
 function drawLevels(){
   const cx = W / 2; drawBackdrop(0, 0); ctx.fillStyle = 'rgba(4,21,27,.56)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
@@ -633,6 +881,7 @@ function drawLevels(){
   button(cx - 250, 412, 240, 48, wantPractice ? '연습 모드: 켜짐' : '연습 모드: 꺼짐', () => { wantPractice = !wantPractice; }, {hue:wantPractice ? 140 : 210, on:wantPractice, size:18});
   button(cx + 10, 412, 240, 48, '← 뒤로', () => go(() => { scene = 'menu'; }), {ghost:true, size:18});
   txt(wantPractice ? '체크포인트에서 재시작 · 연습 최고 기록은 별도로 저장' : '별: 3번 이하 시도 ★★★ · 12번 이하 ★★ · 그 외 ★', cx, 484, 15, 'rgba(255,255,255,.7)', 'center', 600);
+  txt(`★ ${save.stars.reduce((total, stars) => total + stars, 0)} / 9   ·   실패 ${save.deaths}회`, cx, 512, 15, '#e4d8b9');
 }
 function drawSettings(){
   const cx = W / 2; drawDemo(); ctx.fillStyle = 'rgba(2,21,34,.65)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
@@ -676,7 +925,7 @@ function drawGame(){
   const L = G.L, c = L.c, cx = W / 2, px = W * 0.28, camX = G.wx - px, prog = clamp(G.wx / L.LEN, 0, 1), pul = pulse();
   ctx.save();
   if (G.shake > 0){ const m = 14 * G.shake / 0.25; ctx.translate((Math.random() - .5) * m, (Math.random() - .5) * m); }
-  drawWorld(L, camX, {hue:c.hue + prog * 14, pul, hazards:true, hints:L.hints, cps:G.practice ? G.cps : null, trail:G.trail, parts:G.parts, px, py:G.wy, hold:G.hold, showPlayer:G.mode === 'play', mini:L.zoneF(c.mini, G.wx, 150)});
+  drawWorld(L, camX, {expedition:G.expedition, hue:c.hue + prog * 14, pul, hazards:true, hints:L.hints, cps:G.practice ? G.cps : null, trail:G.trail, parts:G.parts, px, py:G.wy, hold:G.hold, showPlayer:G.mode === 'play', mini:L.zoneF(c.mini, G.wx, 150)});
   ctx.restore();
   vignette();
   if (G.flash > 0){ ctx.fillStyle = `rgba(255,60,80,${G.flash})`; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40); }
@@ -693,17 +942,31 @@ function drawGame(){
       button(16, H - 56, 150, 40, `자동 ${G.auto ? '켜짐' : '꺼짐'} (A)`, () => { G.auto = !G.auto; }, {ghost:!G.auto, hue:140, size:14, r:10});
     }
   }
+  if (G.mode === 'play' && !G.paused && G.expedition) drawDiveHud();
   if (G.mode === 'play' && !G.paused){ txt(G.hold ? '▲' : '▼', 36, H - 28, 22, G.hold ? '#7ff3ff' : '#ffb3bd', 'center', 800); }
+  if (G.mode === 'dead' && G.expedition?.chase && G.expedition.distance <= 28){
+    txt('포식자에게 따라잡혔어요', cx, H / 2 - 64, 28, '#ffb28b', 'center', 900, '#000');
+  }
   if (G.mode === 'dead' && !G.practice){ txt(`${Math.floor(G.lastPct)}%`, cx, H / 2 - 20, 64, '#fff', 'center', 900, '#f45'); if (G.newBest) txt('NEW BEST!', cx, H / 2 + 34, 26, '#ffd84a', 'center', 900, '#fa0'); }
   if (G.mode === 'ready'){
     ctx.fillStyle = 'rgba(2,21,34,.72)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
     panel(cx - 250, 26, 500, 340, c.hue);
     txt(c.name, cx, 70, 38, '#fff', 'center', 900, `hsl(${c.hue},100%,60%)`); txt(c.en + (G.practice ? '  ·  PRACTICE' : ''), cx, 106, 15, `hsl(${c.hue},100%,80%)`, 'center', 700);
-    drawHowTo(cx, 132); legend(cx, 290);
+    if (G.expedition){
+      txt('누르면 상승 · 떼면 하강', cx, 158, 22, '#f4eee0');
+      if (G.expedition.chase){
+        txt('포식자가 따라옵니다. 추진 캡슐을 지나면 속도가 붙어요.', cx, 213, 17, '#d1e2e4');
+        txt('캡슐을 회수해 추격 간격을 확보하세요.', cx, 255, 18, '#e6ab59');
+      } else {
+        txt('물속 화살표가 해류 방향을 보여줘요.', cx, 205, 18, '#d1e2e4');
+        txt('분기 근처에서 소나 버튼이나 E로 숨은 입구를 탐지하세요.', cx, 249, 16, '#e6ab59');
+        txt('관측 표식을 지나면 도감에 기록돼요.', cx, 291, 17, '#d1e2e4');
+      }
+    } else { drawHowTo(cx, 132); legend(cx, 290); }
     if (c.mini.length || c.fast.length) txt('분홍 문 = 미니 · 노란 문 = 고속', cx, 322, 16, '#e8fbff', 'center', 600);
     if (G.practice) txt('연습 모드 · 자동 체크포인트 · 연습 기록 저장', cx, 352, 15, '#9dffb0', 'center', 700);
     ctx.globalAlpha = 0.6 + 0.4 * Math.sin(T * 4); txt('화면을 눌러 시작', cx, 420, 26, '#fff', 'center', 800, '#3cf'); ctx.globalAlpha = 1;
-    button(16, H - 60, 120, 44, '← 뒤로', () => go(() => { scene = 'levels'; }), {ghost:true, size:16});
+    button(16, H - 60, 120, 44, '← 뒤로', () => go(() => { scene = G.expedition ? 'expeditions' : 'levels'; }), {ghost:true, size:16});
   }
   if (G.paused){
     ctx.fillStyle = 'rgba(2,21,34,.78)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
@@ -711,19 +974,25 @@ function drawGame(){
     txt('일시정지', cx, 120, 40, '#fff', 'center', 900, '#3cf');
     button(cx - 130, 180, 260, 54, '계속하기', () => setPause(false), {hue:190, size:22});
     button(cx - 130, 248, 260, 46, '처음부터 다시', () => { G.paused = false; G.cps = []; G.attempts = 1; respawn(); }, {ghost:true, size:18});
-    button(cx - 130, 306, 260, 46, '스테이지 선택', () => go(() => { G.paused = false; scene = 'levels'; }), {ghost:true, size:18});
+    button(cx - 130, 306, 260, 46, G.expedition ? '탐험 선택' : '스테이지 선택', () => go(() => { G.paused = false; scene = G.expedition ? 'expeditions' : 'levels'; }), {ghost:true, size:18});
   }
   if (G.mode === 'win'){
     const a = clamp(G.winT * 2, 0, 1); ctx.fillStyle = `rgba(2,21,34,${0.72 * a})`; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
     for (const q of G.conf){ ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillStyle = '#e6ab59'; ctx.fillRect(-2, -1, 4, 2); ctx.restore(); }
     ctx.globalAlpha = a; panel(cx - 230, 38, 460, 452, c.hue);
     txt(G.practice ? '연습 클리어' : '탐사 완료', cx, 100, 44, '#f4eee0', 'center', 900);
-    const sc = G.stars; for (let i = 0; i < 3; i++){ const on = i < sc && G.winT > 0.3 + i * 0.25; txt(on ? '★' : '☆', cx + (i - 1) * 62, 170, on ? 58 : 50, on ? '#ffd84a' : 'rgba(255,255,255,.35)', 'center', 900, on ? '#fa0' : null); }
+    if (G.expedition){
+      const dive = G.expedition;
+      const result = dive.chase ? `심연 탈출 성공 · 캡슐 ${dive.found.size}/5` : `${dive.route === 'secret' ? '숨은 통로' : '일반 통로'} · 생물 관측 ${dive.found.size}종`;
+      txt(result, cx, 175, 24, '#ffe2a6');
+    }
+    const sc = G.stars; for (let i = 0; !G.expedition && i < 3; i++){ const on = i < sc && G.winT > 0.3 + i * 0.25; txt(on ? '★' : '☆', cx + (i - 1) * 62, 170, on ? 58 : 50, on ? '#ffd84a' : 'rgba(255,255,255,.35)', 'center', 900, on ? '#fa0' : null); }
     txt(`${c.name}  ·  시도 ${G.attempts}회  ·  ${Math.floor(G.runT)}초`, cx, 234, 18, '#e8fbff', 'center', 600);
     if (G.practice) txt('연습 최고 기록에 반영되며 별은 지급되지 않아요', cx, 262, 15, '#9dffb0', 'center', 600);
     button(cx - 130, 296, 260, 52, '다시 도전', () => go(() => { G.attempts = 1; G.cps = []; G.runT = 0; placeStart(); G.mode = 'ready'; beatReset(); }), {hue:190, size:20});
-    if (G.lv < 2) button(cx - 130, 360, 260, 46, '다음 스테이지 ▶', () => { openGame(G.lv + 1); }, {hue:150, size:18});
-    button(cx - 130, G.lv < 2 ? 416 : 360, 260, 44, '스테이지 선택', () => go(() => { scene = 'levels'; }), {ghost:true, size:17});
+    if (!G.expedition && G.lv < 2) button(cx - 130, 360, 260, 46, '다음 스테이지 ▶', () => { openGame(G.lv + 1); }, {hue:150, size:18});
+    button(cx - 130, !G.expedition && G.lv < 2 ? 416 : 360, 260, 44, G.expedition ? '탐험 선택' : '스테이지 선택', () => go(() => { scene = G.expedition ? 'expeditions' : 'levels'; }), {ghost:true, size:17});
+    if (G.expedition) button(cx - 130, 416, 260, 44, '해양 생물 도감', () => go(() => { scene = 'codex'; }), {ghost:true, size:17});
     ctx.globalAlpha = 1;
   }
 }
@@ -756,9 +1025,10 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)){ e.preventDefault(); if (!e.repeat) gameDown(); }
   if (e.repeat) return;
   if (e.code === 'Escape' || e.code === 'KeyP'){
-    if (scene === 'game'){ if (G.mode === 'ready') go(() => { scene = 'levels'; }); else setPause(!G.paused); }
-    else if (scene !== 'menu') go(() => { scene = scene === 'levels' || scene === 'settings' || scene === 'help' ? 'menu' : 'menu'; });
+    if (scene === 'game'){ if (G.mode === 'ready') go(() => { scene = G.expedition ? 'expeditions' : 'levels'; }); else setPause(!G.paused); }
+    else if (scene !== 'menu') go(() => { scene = 'menu'; });
   }
+  if (e.code === 'KeyE') sonar();
   if (e.code === 'KeyZ') placeCp(); if (e.code === 'KeyX') removeCp();
   if (e.code === 'KeyA' && scene === 'game') G.auto = !G.auto;
   if (e.code === 'KeyM'){ muted = !muted; applyVol(); }
@@ -786,7 +1056,7 @@ function loop(now){
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#071c22'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(dpr * S, 0, 0, dpr * S, 0, dpr * S * oy);
   ui = [];
-  if (scene === 'game') drawGame(); else if (scene === 'menu') drawMenu(); else if (scene === 'levels') drawLevels(); else if (scene === 'settings') drawSettings(); else drawHelp();
+  if (scene === 'game') drawGame(); else if (scene === 'menu') drawMenu(); else if (scene === 'levels') drawLevels(); else if (scene === 'settings') drawSettings(); else if (scene === 'help') drawHelp(); else drawDiveMenu();
   if (trans){ ctx.fillStyle = `rgba(2,21,34,${trans.a})`; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40); }
   if (innerHeight > innerWidth){
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); txt('📱 폰을 가로로 돌리면 더 크게 즐길 수 있어요', innerWidth / 2, innerHeight - 26, 15, '#ffd84a');

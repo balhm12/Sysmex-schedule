@@ -1,10 +1,11 @@
-const CACHE = 'tide-runner-renewal-1';
+const CACHE = 'tide-runner-renewal-2';
 const SCOPE = self.registration.scope;
 const HOME = new URL('./', SCOPE).href;
 const PRECACHE = [
   HOME, './index.html', './manifest.webmanifest', './icons/icon-192.png',
   './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon-180.png',
-  './art/kelp-sub.webp', './art/kelp.webp', './art/reef.webp', './art/abyss.webp', './art/limestone.webp'
+  './art/kelp-sub.webp', './art/kelp.webp', './art/reef.webp', './art/abyss.webp', './art/limestone.webp',
+  './art/jelly.webp', './art/nautilus.webp', './art/shadow.webp'
 ].map(path => new URL(path, SCOPE).href);
 const ASSETS = new Set(PRECACHE);
 
