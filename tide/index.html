@@ -550,7 +550,7 @@ function drawMenu(){
   for (const [k, lab] of [[-1, `★ ${tot} / 9`], [1, `실패 ${save.deaths}회`]]){
     rr(cx + k * 78 - 68, 444, 136, 32, 16); ctx.fillStyle = 'rgba(0,10,25,.5)'; ctx.fill(); ctx.strokeStyle = 'rgba(160,230,255,.25)'; ctx.lineWidth = 1; ctx.stroke();
     txt(lab, cx + k * 78, 460, 15, k < 0 ? '#ffd84a' : '#cfefff', 'center', 700);
-  }
+  }  txt('만든 사람  손준호', cx, 504, 15, 'rgba(190,230,245,.7)', 'center', 700);
 }
 function drawLevels(){
   const cx = W / 2; drawDemo(); ctx.fillStyle = 'rgba(2,21,34,.55)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
