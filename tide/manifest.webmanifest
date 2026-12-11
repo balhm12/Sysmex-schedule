@@ -1,0 +1,17 @@
+{
+  "name": "타이드 러너 - 웨이브 대시",
+  "short_name": "타이드 러너",
+  "description": "원버튼 웨이브 러너. 3개 스테이지, 연습 모드. 오프라인에서도 실행됩니다.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#021522",
+  "theme_color": "#021522",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
