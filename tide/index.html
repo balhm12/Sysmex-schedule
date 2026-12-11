@@ -45,9 +45,9 @@ function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); 
 
 /* ============ 스테이지 ============ */
 const LEVELS = [
-  {id:0, name:'얕은 바다', en:'SHALLOWS', diff:1, hue:176, len:20000, gap0:350, gap1:210, spd0:400, spd1:520, segMin:110, segVar:200, shortP:0.04, spikeFrom:2400, spikeGap:[400,320], spikeMax:2, saws:false, mini:[], fast:[], bpm:118, scale:[0,2,4,7,9]},
-  {id:1, name:'밀물', en:'HIGH TIDE', diff:2, hue:210, len:32000, gap0:330, gap1:160, spd0:440, spd1:640, segMin:85, segVar:180, shortP:0.1, spikeFrom:1900, spikeGap:[280,260], spikeMax:3, saws:true, sawTo:0.8, sawStep:[280,240], sawMin:130, mini:[[.30,.38],[.64,.72]], fast:[[.46,.54],[.84,1.01]], bpm:132, scale:[0,2,3,7,8]},
-  {id:2, name:'심해', en:'ABYSS', diff:3, hue:268, len:42000, gap0:310, gap1:122, spd0:480, spd1:720, segMin:60, segVar:170, shortP:0.2, spikeFrom:1700, spikeGap:[190,200], spikeMax:3, saws:true, sawTo:1.0, sawStep:[200,180], sawMin:105, mini:[[.18,.26],[.44,.54],[.70,.80]], fast:[[.32,.40],[.58,.68],[.88,1.01]], bpm:146, scale:[0,1,4,5,7,8]}
+  {id:0, name:'얕은 바다', en:'SHALLOWS', diff:1, hue:176, len:20000, gap0:350, gap1:210, spd0:400, spd1:520, segMin:110, segVar:200, shortP:0.04, spikeFrom:2400, spikeGap:[400,320], spikeMax:2, saws:false, coral:[5200,1500], mines:null, mover:0, mini:[], fast:[], bpm:118, scale:[0,2,4,7,9]},
+  {id:1, name:'밀물', en:'HIGH TIDE', diff:2, hue:210, len:32000, gap0:330, gap1:160, spd0:440, spd1:640, segMin:85, segVar:180, shortP:0.1, spikeFrom:1900, spikeGap:[280,260], spikeMax:3, saws:true, sawTo:0.8, sawStep:[280,240], sawMin:130, coral:[2800,900], mines:[4200,1100], mover:0.12, mini:[[.30,.38],[.64,.72]], fast:[[.46,.54],[.84,1.01]], bpm:132, scale:[0,2,3,7,8]},
+  {id:2, name:'심해', en:'ABYSS', diff:3, hue:268, len:42000, gap0:310, gap1:122, spd0:480, spd1:720, segMin:60, segVar:170, shortP:0.2, spikeFrom:1700, spikeGap:[190,200], spikeMax:3, saws:true, sawTo:1.0, sawStep:[200,180], sawMin:105, coral:[2200,520], mines:[3000,640], mover:0.3, mini:[[.18,.26],[.44,.54],[.70,.80]], fast:[[.32,.40],[.58,.68],[.88,1.01]], bpm:146, scale:[0,1,4,5,7,8]}
 ];
 const MENU_CFG = {bpm:96, scale:[0,3,5,7,10]};
 const built = [];
@@ -106,9 +106,25 @@ function buildLevel(c){
   if (c.saws){ const R3 = rng(4242 + c.id); let x = 2600;
     while (x < LEN * (c.sawTo || 0.6)){
       const g = gapAt(x);
-      if (g >= (c.sawMin || 140)){ const r = Math.min(14 + R3() * 10, g * 0.14); saws.push({x, y:cAt(x) + (R3() - .5) * g * 0.25, r, ph:R3() * 6}); const ss = c.sawStep || [340,320]; x += ss[0] + R3() * ss[1]; }
+      if (g >= (c.sawMin || 140)){ const r = Math.min(14 + R3() * 10, g * 0.14); const mv = R3() < (c.mover || 0); saws.push({x, y:cAt(x) + (mv ? 0 : (R3() - .5) * g * 0.25), r, ph:R3() * 6, amp:mv ? g * 0.3 : 0}); const ss = c.sawStep || [340,320]; x += ss[0] + R3() * ss[1]; }
       else x += 100;
     } }
+  const corals = [];
+  if (c.coral){ const R4 = rng(9001 + c.id); let x = c.coral[0];
+    while (x < LEN - 800){
+      const g = gapAt(x);
+      if (g >= 150){ const top = R4() < 0.5, w = 56 + R4() * 44, h = g * (0.27 + R4() * 0.06); corals.push({x, w, h, top}); x += w + c.coral[1] * (0.7 + R4() * 0.6) * (1 - x / LEN * 0.35); }
+      else x += 120;
+    } }
+  const mines = [];
+  if (c.mines){ const R5 = rng(31337 + c.id); let x = c.mines[0];
+    while (x < LEN - 800){
+      const g = gapAt(x);
+      if (g >= 125){ const r = Math.min(15 + R5() * 7, g * 0.15); mines.push({x, y:cAt(x) + (R5() < 0.5 ? -1 : 1) * g * (0.22 + R5() * 0.08), r, ph:R5() * 6}); x += c.mines[1] * (0.7 + R5() * 0.6) * (1 - x / LEN * 0.35); }
+      else x += 120;
+    } }
+  const sawY = (sw, wx) => sw.amp ? sw.y + sw.amp * Math.sin((wx - sw.x) * 0.011 + sw.ph) : sw.y;
+  const coralD = (cr, x) => { const t = (x - (cr.x - cr.w / 2)) / cr.w; return t <= 0 || t >= 1 ? 0 : cr.h * Math.sqrt(Math.sin(Math.PI * t)); };
   const gates = [];
   c.mini.forEach(([a, b]) => { gates.push({x:a * LEN, c:'#ff6ad5', l:'미니'}); gates.push({x:b * LEN, c:'#ff6ad5', l:'보통'}); });
   c.fast.forEach(([a, b]) => { gates.push({x:a * LEN, c:'#ffd84a', l:'고속 »'}); if (b < 1) gates.push({x:b * LEN, c:'#ffd84a', l:'보통'}); });
@@ -119,6 +135,9 @@ function buildLevel(c){
   if (c.mini.length) hints.push({x:c.mini[0][0] * LEN - 450, t:'분홍 문: 미니 웨이브 (작아지고 통로도 좁아져요)'});
   if (c.fast.length) hints.push({x:c.fast[0][0] * LEN - 450, t:'노란 문 »: 고속 구간'});
   if (saws.length) hints.push({x:saws[0].x - 380, t:'회전 톱날 주의!'});
+  if (corals.length) hints.push({x:corals[0].x - 420, t:'산호 기둥: 벽에서 튀어나와요'});
+  if (mines.length) hints.push({x:mines[0].x - 420, t:'가시 기뢰: 통로 안에 떠 있어요'});
+  if (saws.some(q => q.amp)) { const q = saws.find(z => z.amp); hints.push({x:q.x - 520, t:'움직이는 톱날: 타이밍!'}); }
   function inTri(px, py, p){
     const s1 = (px - p[1][0]) * (p[0][1] - p[1][1]) - (p[0][0] - p[1][0]) * (py - p[1][1]);
     const s2 = (px - p[2][0]) * (p[1][1] - p[2][1]) - (p[1][0] - p[2][0]) * (py - p[2][1]);
@@ -136,11 +155,26 @@ function buildLevel(c){
   const hitSaw = (x, y, hb) => {
     for (const sw of saws){
       if (sw.x < x - 80) continue; if (sw.x > x + 80) break;
-      const dx = x - sw.x, dy = y - sw.y; if (dx * dx + dy * dy < (sw.r + hb * 0.8) ** 2) return true;
+      const dx = x - sw.x, dy = y - sawY(sw, x); if (dx * dx + dy * dy < (sw.r + hb * 0.8) ** 2) return true;
     }
     return false;
   };
-  return {c, LEN, pts, spikes, saws, gates, hints, gapAt, cAt, ceilAt, floorAt, speedAt, zoneF, hitSpike, hitSaw};
+  const hitCoral = (x, y, hb) => {
+    for (const cr of corals){
+      if (cr.x < x - 80) continue; if (cr.x > x + 80) break;
+      const d = coralD(cr, x); if (d <= 0) continue;
+      if (cr.top ? y - hb < ceilAt(x) + d : y + hb > floorAt(x) - d) return true;
+    }
+    return false;
+  };
+  const hitMine = (x, y, hb) => {
+    for (const m of mines){
+      if (m.x < x - 80) continue; if (m.x > x + 80) break;
+      const dx = x - m.x, dy = y - m.y; if (dx * dx + dy * dy < (m.r + 4 + hb * 0.8) ** 2) return true;
+    }
+    return false;
+  };
+  return {c, LEN, pts, spikes, saws, corals, mines, sawY, coralD, hitCoral, hitMine, gates, hints, gapAt, cAt, ceilAt, floorAt, speedAt, zoneF, hitSpike, hitSaw};
 }
 
 /* ============ 전역 상태 ============ */
@@ -344,11 +378,26 @@ function drawWorld(L, camX, o){
     }
     for (const sw of L.saws){
       const sx = sw.x - camX; if (sx < -60 || sx > W + 60) continue;
-      ctx.save(); ctx.translate(sx, sw.y); ctx.rotate(T * 5 + sw.ph); ctx.beginPath();
+      ctx.save(); ctx.translate(sx, L.sawY(sw, camX + o.px)); ctx.rotate(T * 5 + sw.ph); ctx.beginPath();
       for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8, r = i % 2 ? sw.r * 0.72 : sw.r * 1.12; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
       ctx.closePath(); const g = ctx.createRadialGradient(0, 0, 2, 0, 0, sw.r * 1.1); g.addColorStop(0, '#ff9aa6'); g.addColorStop(1, '#e6203c');
       ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 14; ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#ffd0d6'; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, sw.r * 0.28, 0, 7); ctx.fillStyle = '#12304a'; ctx.fill(); ctx.restore();
+    }
+    for (const cr of L.corals){
+      const cx0 = cr.x - camX; if (cx0 < -90 || cx0 > W + 90) continue;
+      ctx.beginPath(); const N = 14;
+      for (let i = 0; i <= N; i++){ const x = cr.x - cr.w / 2 + cr.w * i / N; ctx.lineTo(x - camX, (cr.top ? L.ceilAt(x) : L.floorAt(x)) + (cr.top ? 1 : -1) * L.coralD(cr, x)); }
+      for (let i = N; i >= 0; i--){ const x = cr.x - cr.w / 2 + cr.w * i / N; ctx.lineTo(x - camX, (cr.top ? L.ceilAt(x) : L.floorAt(x)) + (cr.top ? -6 : 6)); }
+      ctx.closePath(); const yy = cr.top ? L.ceilAt(cr.x) : L.floorAt(cr.x), gg = ctx.createLinearGradient(0, yy, 0, yy + (cr.top ? 1 : -1) * cr.h);
+      gg.addColorStop(0, '#ff8a5c'); gg.addColorStop(1, '#ffd0b0'); ctx.shadowColor = '#ff7a50'; ctx.shadowBlur = 12; ctx.fillStyle = gg; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#fff1e6'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke();
+    }
+    for (const m of L.mines){
+      const mx = m.x - camX; if (mx < -60 || mx > W + 60) continue;
+      ctx.save(); ctx.translate(mx, m.y); ctx.rotate(m.ph + T * 0.6);
+      ctx.beginPath(); for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8, r = i % 2 ? m.r * 0.95 : m.r * 1.5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath();
+      ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 12; ctx.fillStyle = '#4a1230'; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#ff6b7e'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, m.r * 0.5, 0, 7); ctx.fillStyle = '#ff4056'; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(T * 5 + m.ph); ctx.fill(); ctx.restore();
     }
     for (const sp of L.spikes){
       const sx = sp.x - camX; if (sx < -60 || sx > W + 60) continue;
@@ -455,7 +504,7 @@ function physStep(dt){
   G.trail.push({x:G.wx, y:G.wy}); while (G.trail.length && G.trail[0].x < G.wx - 320) G.trail.shift();
   G.bubT -= dt; if (G.bubT <= 0){ G.bubT = 0.06; G.parts.push({kind:'b', x:G.wx - 10, y:G.wy + (Math.random() - .5) * 8, vx:-40 - Math.random() * 30, vy:-15 - Math.random() * 40, life:0.6, s:1.5 + Math.random() * 2}); }
   const hb = 5 - 2 * L.zoneF(L.c.mini, G.wx, 150);
-  if (G.wy - hb < L.ceilAt(G.wx) || G.wy + hb > L.floorAt(G.wx) || L.hitSpike(G.wx, G.wy) || L.hitSaw(G.wx, G.wy, hb)){ die(); return; }
+  if (G.wy - hb < L.ceilAt(G.wx) || G.wy + hb > L.floorAt(G.wx) || L.hitSpike(G.wx, G.wy) || L.hitSaw(G.wx, G.wy, hb) || L.hitCoral(G.wx, G.wy, hb) || L.hitMine(G.wx, G.wy, hb)){ die(); return; }
   if (G.practice && G.auto && G.wx >= G.nextCp){
     if (!G.cps.length || G.cps[G.cps.length - 1].x < G.wx - 300) G.cps.push({x:G.wx - 150, y:L.cAt(G.wx - 150)});
     G.nextCp = G.wx + 2500;
