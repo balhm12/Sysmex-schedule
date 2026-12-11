@@ -1,4 +1,4 @@
-const CACHE = 'tide-runner-renewal-2';
+const CACHE = 'tide-runner-renewal-3';
 const SCOPE = self.registration.scope;
 const HOME = new URL('./', SCOPE).href;
 const PRECACHE = [
