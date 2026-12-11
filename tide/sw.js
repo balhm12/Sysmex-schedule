@@ -1,11 +1,44 @@
-/* 타이드 러너 서비스 워커: 페이지는 네트워크 우선, 실패하면 캐시(오프라인 실행) */
-const CACHE = 'tide-runner-2';
-const PRECACHE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(PRECACHE).catch(() => 0)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('tide-runner-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener('fetch', e => {
-  const r = e.request; if (r.method !== 'GET') return;
-  if (new URL(r.url).origin !== self.location.origin) return;
-  e.respondWith(fetch(r).then(res => { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)).catch(() => 0); return res; })
-    .catch(() => caches.match(r).then(m => m || caches.match('./index.html'))));
+const CACHE = 'tide-runner-renewal-1';
+const SCOPE = self.registration.scope;
+const HOME = new URL('./', SCOPE).href;
+const PRECACHE = [
+  HOME, './index.html', './manifest.webmanifest', './icons/icon-192.png',
+  './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon-180.png',
+  './art/kelp-sub.webp', './art/kelp.webp', './art/reef.webp', './art/abyss.webp', './art/limestone.webp'
+].map(path => new URL(path, SCOPE).href);
+const ASSETS = new Set(PRECACHE);
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(
+    keys.filter(key => key.startsWith('tide-runner-renewal-') && key !== CACHE)
+      .map(key => caches.delete(key))
+  )).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || !request.url.startsWith(SCOPE)) return;
+  const url = new URL(request.url);
+  url.search = '';
+  if (!ASSETS.has(url.href)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    if (request.mode !== 'navigate') {
+      const cached = await cache.match(url.href);
+      if (cached) return cached;
+    }
+    try {
+      const response = await fetch(request);
+      if (response.ok) await cache.put(url.href, response.clone());
+      return response;
+    } catch (error) {
+      const fallback = await cache.match(url.href);
+      if (fallback) return fallback;
+      throw error;
+    }
+  })());
 });

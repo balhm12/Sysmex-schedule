@@ -7,13 +7,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="타이드 러너">
-<meta name="theme-color" content="#021522">
+<meta name="theme-color" content="#071c22">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<title>타이드 러너 - 웨이브 대시</title>
+<title>TIDE RUNNER · 타이드 러너</title>
 <style>
-  html,body{margin:0;height:100%;background:#021522;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  html,body{margin:0;height:100%;background:#071c22;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
   canvas{display:block;width:100vw;height:100vh;height:100dvh}
 </style>
 </head>
@@ -27,7 +27,7 @@ const H = 540, STEP = 1/120;
 const FONT = 'system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 let W = 960, S = 1, dpr = 1, oy = 0;
 function resize(){
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  dpr = Math.min(window.devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
   S = Math.min(innerHeight / H, innerWidth / 720); W = innerWidth / S;
   cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
 }
@@ -276,14 +276,16 @@ function txt(s, x, y, size, col, al = 'center', wt = 700, glow){
 }
 const inR = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 function button(x, y, w, h, label, fn, o = {}){
-  const hov = mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h, act = hov && mouse.down, hue = o.hue === undefined ? 200 : o.hue;
+  const hov = mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h, act = hov && mouse.down;
   if (!trans) ui.push({x, y, w, h, fn});
   ctx.save(); ctx.translate(x + w / 2, y + h / 2); const sc = act ? 0.96 : hov ? 1.03 : 1; ctx.scale(sc, sc);
-  rr(-w / 2, -h / 2, w, h, o.r === undefined ? h / 2 : o.r);
-  if (o.ghost){ ctx.fillStyle = hov ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.08)'; ctx.fill(); }
-  else { const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, `hsl(${hue},90%,${hov ? 68 : 60}%)`); g.addColorStop(1, `hsl(${hue + 10},85%,${hov ? 46 : 40}%)`); ctx.fillStyle = g; ctx.shadowColor = `hsla(${hue},100%,60%,.55)`; ctx.shadowBlur = 16; ctx.fill(); ctx.shadowBlur = 0; }
-  ctx.strokeStyle = o.on ? '#fff' : 'rgba(255,255,255,.3)'; ctx.lineWidth = o.on ? 2.5 : 1.5; ctx.stroke();
-  txt(label, 0, 1, o.size || Math.min(22, h * 0.42), o.ghost ? '#dff' : '#fff', 'center', 800);
+  rr(-w / 2, -h / 2, w, h, o.r ?? 9);
+  ctx.fillStyle = o.ghost ? (hov ? '#234d52' : 'rgba(8,31,36,.88)') : (hov ? '#f6ca82' : '#e6ab59');
+  ctx.fill();
+  ctx.strokeStyle = o.on ? '#f6cc86' : 'rgba(244,238,224,.32)';
+  ctx.lineWidth = o.on ? 2 : 1;
+  ctx.stroke();
+  txt(label, 0, 1, o.size || Math.min(22, h * 0.42), o.ghost ? '#f4eee0' : '#182022', 'center', 800);
   ctx.restore();
 }
 function slider(x, y, w, val, fn){
@@ -301,71 +303,128 @@ function panel(x, y, w, h, hue = 205, a = 0.72){
   ctx.strokeStyle = `hsla(${hue},100%,78%,.3)`; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x + 26, y + 1.5); ctx.lineTo(x + w - 26, y + 1.5); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.stroke();
 }
-const jellies = [];
-{ const r = rng(91); for (let i = 0; i < 5; i++) jellies.push({x:r() * 1400, y:80 + r() * (H - 200), s:0.8 + r() * 0.9, par:0.2 + r() * 0.15, ph:r() * 6}); }
-
 /* ============ 배경/월드 그리기 ============ */
-const bubbles = [], fishes = [];
-{ const r = rng(55); for (let i = 0; i < 46; i++) bubbles.push({x:r() * 1200, y:r() * H, r:1.5 + r() * 4, sp:10 + r() * 28, par:0.1 + r() * 0.5});
-  for (let i = 0; i < 9; i++) fishes.push({x:r() * 1400, y:60 + r() * (H - 120), s:0.6 + r() * 1.1, par:0.12 + r() * 0.2, sp:20 + r() * 30}); }
-function drawBackdrop(camX, hue, prog, pul){
-  const g = ctx.createLinearGradient(0, -oy, 0, H + oy);
-  g.addColorStop(0, `hsl(${hue},65%,${25 - prog * 6 + pul * 2}%)`); g.addColorStop(0.55, `hsl(${hue + 8},70%,12%)`); g.addColorStop(1, `hsl(${hue + 15},75%,5%)`);
-  ctx.fillStyle = g; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (let k = 0; k < 6; k++){
-    const span = W + 300, x0 = (((k * 263 - camX * 0.05 + Math.sin(T * 0.3 + k) * 40) % span) + span) % span - 150;
-    ctx.beginPath(); ctx.moveTo(x0, -oy - 10); ctx.lineTo(x0 + 70, -oy - 10); ctx.lineTo(x0 - 60, H + oy + 10); ctx.lineTo(x0 - 190, H + oy + 10); ctx.closePath();
-    ctx.fillStyle = `hsla(${hue},90%,70%,${0.025 + 0.02 * pul})`; ctx.fill();
-  }
+function loadArt(name){
+  const asset = new Image();
+  asset.src = './art/' + name + '.webp';
+  return asset;
+}
+const menuArt = loadArt('kelp-sub');
+const stageArt = ['kelp', 'reef', 'abyss'].map(loadArt);
+const limestone = loadArt('limestone');
+let rockPattern;
+const wallTint = ['rgba(15,47,35,.52)', 'rgba(28,41,52,.58)', 'rgba(24,22,51,.66)'];
+const water = ['#0c4047', '#112f45', '#171d39'];
+const edgeColors = ['#a7c9b0', '#acd0d7', '#b8bddb'];
+
+function coverArt(asset, x, y, w, h, anchor = 0.5){
+  if (!asset.naturalWidth) return;
+  const scale = Math.max(w / asset.naturalWidth, h / asset.naturalHeight);
+  const sw = w / scale, sh = h / scale;
+  ctx.drawImage(asset, (asset.naturalWidth - sw) * anchor, (asset.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+}
+
+const plankton = [];
+{
+  const r = rng(55);
+  for (let i = 0; i < 26; i++) plankton.push({x:r() * 1800, y:r() * H, r:0.7 + r() * 2, sp:6 + r() * 15, par:0.12 + r() * 0.45});
+}
+
+function drawBackdrop(camX, stage){
+  const h = H + oy * 2 + 40;
+  ctx.fillStyle = water[stage];
+  ctx.fillRect(-20, -oy - 20, W + 40, h);
+  const asset = stageArt[stage];
+  ctx.save();
+  ctx.globalAlpha = .78;
+  const phase = (1 + Math.sin(camX * .0008)) / 2;
+  coverArt(asset, -45 - phase * 90, -oy - 20, W + 200, h, phase);
   ctx.restore();
-  for (const f of fishes){
-    const span = W + 400, fx = (((f.x - camX * f.par + T * f.sp) % span) + span) % span - 200;
-    ctx.save(); ctx.translate(fx, f.y + Math.sin(T + f.x) * 8); ctx.scale(f.s, f.s); ctx.fillStyle = `hsla(${hue},50%,35%,.3)`;
-    ctx.beginPath(); ctx.ellipse(0, 0, 16, 7, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-26, -7); ctx.lineTo(-26, 7); ctx.closePath(); ctx.fill(); ctx.restore();
+
+  const haze = ctx.createLinearGradient(0, -oy, 0, H + oy);
+  haze.addColorStop(0, 'rgba(5,24,31,.22)');
+  haze.addColorStop(.5, 'rgba(4,25,34,.39)');
+  haze.addColorStop(1, 'rgba(3,17,26,.82)');
+  ctx.fillStyle = haze;
+  ctx.fillRect(-20, -oy - 20, W + 40, h);
+
+  for (let layer = 0; layer < 2; layer++){
+    const base = H * (.76 + layer * .13);
+    const shift = camX * (.15 + layer * .16);
+    ctx.beginPath();
+    ctx.moveTo(-20, H + oy + 30);
+    for (let x = -20; x < W + 44; x += 24){
+      const t = x + shift;
+      ctx.lineTo(x, base + Math.sin(t / (103 - stage * 19)) * 24 + Math.sin(t / 41) * 12);
+    }
+    ctx.lineTo(W + 44, H + oy + 30);
+    ctx.closePath();
+    ctx.fillStyle = layer ? 'rgba(2,26,33,.58)' : 'rgba(19,58,64,.36)';
+    ctx.fill();
   }
-  for (const j of jellies){
-    const span = W + 400, jx = (((j.x - camX * j.par + T * 6) % span) + span) % span - 200, jy = j.y + Math.sin(T * 0.8 + j.ph) * 18, pu = 1 + Math.sin(T * 2 + j.ph) * 0.08;
-    ctx.save(); ctx.translate(jx, jy); ctx.scale(j.s, j.s * pu);
-    const g = ctx.createRadialGradient(0, -4, 2, 0, 0, 30); g.addColorStop(0, `hsla(${hue + 60},100%,80%,.45)`); g.addColorStop(1, `hsla(${hue + 60},100%,60%,0)`);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 30, 0, 7); ctx.fill();
-    ctx.fillStyle = `hsla(${hue + 60},90%,78%,.3)`; ctx.beginPath(); ctx.arc(0, 0, 14, Math.PI, 0); ctx.quadraticCurveTo(0, 7, -14, 0); ctx.fill();
-    ctx.strokeStyle = `hsla(${hue + 60},90%,80%,.3)`; ctx.lineWidth = 1.5;
-    for (let k = -2; k <= 2; k++){ ctx.beginPath(); ctx.moveTo(k * 5, 2); for (let m = 1; m <= 5; m++) ctx.lineTo(k * 5 + Math.sin(T * 2 + m + k + j.ph) * 3, 2 + m * 6); ctx.stroke(); }
-    ctx.restore();
+  ctx.fillStyle = 'rgba(185,234,223,.46)';
+  for (const p of plankton){
+    const span = W + 60;
+    const x = ((p.x - camX * p.par) % span + span) % span - 30;
+    const y = ((p.y - T * p.sp) % H + H) % H;
+    ctx.beginPath(); ctx.arc(x, y, p.r, 0, 7); ctx.fill();
   }
-  for (let k = 0; k < 3; k++){
-    ctx.beginPath(); ctx.moveTo(-20, H + oy + 20);
-    for (let x = -20; x <= W + 20; x += 16) ctx.lineTo(x, H * (0.5 + 0.12 * k) + Math.sin((x + camX * 0.18 * (k + 1)) / (110 + 40 * k) + T * (0.6 + k * 0.3)) * (14 + k * 6));
-    ctx.lineTo(W + 20, H + oy + 20); ctx.closePath(); ctx.fillStyle = `hsla(${hue},80%,65%,${0.06 + k * 0.03})`; ctx.fill();
-  }
-  ctx.strokeStyle = 'rgba(200,245,255,.28)'; ctx.lineWidth = 1;
-  for (const b of bubbles){
-    const sx = (((b.x - camX * b.par) % (W + 60)) + W + 60) % (W + 60) - 30, hh = H + oy * 2 + 40;
-    const by = (((b.y - T * b.sp) % hh) + hh) % hh - oy - 20;
-    ctx.beginPath(); ctx.arc(sx, by, b.r, 0, 7); ctx.stroke();
-  }
+}
+
+function drawSub(px, py, hold, size){
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(hold ? -Math.PI / 4 : Math.PI / 4);
+  ctx.scale(size, size);
+  const hull = ctx.createLinearGradient(0, -9, 0, 8);
+  hull.addColorStop(0, '#ffecd0');
+  hull.addColorStop(.5, '#e5d8b6');
+  hull.addColorStop(1, '#906746');
+  ctx.beginPath();
+  ctx.moveTo(-11, -6);
+  ctx.quadraticCurveTo(4, -4, 14, -5);
+  ctx.quadraticCurveTo(20, -2, 15, 3);
+  ctx.quadraticCurveTo(4, 7, -14, 7);
+  ctx.lineTo(-8, 1);
+  ctx.closePath();
+  ctx.fillStyle = hull; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = '#543c2e'; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(4, -5, 7, 4.5, 0, Math.PI, 0); ctx.closePath();
+  ctx.fillStyle = '#183f4b'; ctx.fill();
+  ctx.strokeStyle = '#83c0c6'; ctx.stroke();
+  ctx.fillStyle = '#ffc66e'; ctx.fillRect(12, 1, 4, 2);
+  ctx.fillStyle = '#b3d6d2'; ctx.fillRect(-13, -1, 5, 2);
+  ctx.restore();
 }
 function drawWorld(L, camX, o){
   const hue = o.hue, pul = o.pul;
-  drawBackdrop(camX, hue, o.prog, pul);
+  drawBackdrop(camX, L.c.id);
   const n = Math.ceil((W + 40) / 12) + 2, xs = [], cs = [], fs = [];
   for (let i = 0; i < n; i++){ const sx = -20 + i * 12, wxp = camX + sx; xs.push(sx); cs.push(L.ceilAt(wxp)); fs.push(L.floorAt(wxp)); }
   const wall = top => {
     const arr = top ? cs : fs, edge = top ? -oy - 40 : H + oy + 40;
     ctx.beginPath(); ctx.moveTo(xs[0], edge); for (let i = 0; i < n; i++) ctx.lineTo(xs[i], arr[i]); ctx.lineTo(xs[n - 1], edge); ctx.closePath();
-    const g = ctx.createLinearGradient(0, top ? -oy : H + oy, 0, H / 2); g.addColorStop(0, `hsl(${hue},70%,5%)`); g.addColorStop(1, `hsl(${hue},60%,${19 + pul * 4}%)`);
-    ctx.fillStyle = g; ctx.fill();
-    for (const [off, al, lw] of [[8, 0.2, 4], [24, 0.1, 7], [46, 0.05, 10]]){
-      ctx.beginPath(); for (let i = 0; i < n; i++) i ? ctx.lineTo(xs[i], arr[i] + (top ? off : -off)) : ctx.moveTo(xs[i], arr[i] + (top ? off : -off));
-      ctx.strokeStyle = `hsla(${hue},100%,75%,${al})`; ctx.lineWidth = lw; ctx.stroke();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#10252c'; ctx.fill();
+    if (limestone.naturalWidth){
+      rockPattern ??= ctx.createPattern(limestone, 'repeat');
+      rockPattern.setTransform(new DOMMatrix().translate(-(camX % 512), top ? 0 : 160));
+      ctx.fillStyle = rockPattern;
+      ctx.fillRect(-20, -oy - 40, W + 60, H + oy * 2 + 80);
     }
-    ctx.beginPath(); for (let i = 0; i < n; i++) i ? ctx.lineTo(xs[i], arr[i]) : ctx.moveTo(xs[i], arr[i]);
-    ctx.shadowColor = `hsl(${hue},100%,65%)`; ctx.shadowBlur = 10 + 16 * pul; ctx.strokeStyle = `hsl(${hue},100%,${72 + pul * 10}%)`; ctx.lineWidth = 3 + pul * 1.5; ctx.lineJoin = 'round'; ctx.stroke(); ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(225,250,255,.5)';
-    for (let x = Math.floor(camX / 90) * 90; x < camX + W + 90; x += 90){
-      const y = (top ? L.ceilAt(x) + 14 : L.floorAt(x) - 14) + Math.sin(x * 0.7 + T * 3) * 2; ctx.beginPath(); ctx.arc(x - camX, y, 2.2, 0, 7); ctx.fill();
+    ctx.fillStyle = wallTint[L.c.id];
+    ctx.fillRect(-20, -oy - 40, W + 60, H + oy * 2 + 80);
+    ctx.restore();
+
+    ctx.beginPath();
+    for (let i = 0; i < n; i++){
+      if (i) ctx.lineTo(xs[i], arr[i]);
+      else ctx.moveTo(xs[i], arr[i]);
     }
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#102323'; ctx.lineWidth = 7; ctx.stroke();
+    ctx.strokeStyle = edgeColors[L.c.id]; ctx.lineWidth = 2.3; ctx.stroke();
   };
   wall(true); wall(false);
   if (o.hazards){
@@ -381,7 +440,7 @@ function drawWorld(L, camX, o){
       ctx.save(); ctx.translate(sx, L.sawY(sw, camX + o.px)); ctx.rotate(T * 5 + sw.ph); ctx.beginPath();
       for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8, r = i % 2 ? sw.r * 0.72 : sw.r * 1.12; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
       ctx.closePath(); const g = ctx.createRadialGradient(0, 0, 2, 0, 0, sw.r * 1.1); g.addColorStop(0, '#ff9aa6'); g.addColorStop(1, '#e6203c');
-      ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 14; ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#ffd0d6'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 5; ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#ffd0d6'; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, sw.r * 0.28, 0, 7); ctx.fillStyle = '#12304a'; ctx.fill(); ctx.restore();
     }
     for (const cr of L.corals){
@@ -390,20 +449,20 @@ function drawWorld(L, camX, o){
       for (let i = 0; i <= N; i++){ const x = cr.x - cr.w / 2 + cr.w * i / N; ctx.lineTo(x - camX, (cr.top ? L.ceilAt(x) : L.floorAt(x)) + (cr.top ? 1 : -1) * L.coralD(cr, x)); }
       for (let i = N; i >= 0; i--){ const x = cr.x - cr.w / 2 + cr.w * i / N; ctx.lineTo(x - camX, (cr.top ? L.ceilAt(x) : L.floorAt(x)) + (cr.top ? -6 : 6)); }
       ctx.closePath(); const yy = cr.top ? L.ceilAt(cr.x) : L.floorAt(cr.x), gg = ctx.createLinearGradient(0, yy, 0, yy + (cr.top ? 1 : -1) * cr.h);
-      gg.addColorStop(0, '#ff8a5c'); gg.addColorStop(1, '#ffd0b0'); ctx.shadowColor = '#ff7a50'; ctx.shadowBlur = 12; ctx.fillStyle = gg; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#fff1e6'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke();
+      gg.addColorStop(0, '#ff8a5c'); gg.addColorStop(1, '#ffd0b0'); ctx.shadowColor = '#ff7a50'; ctx.shadowBlur = 5; ctx.fillStyle = gg; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#fff1e6'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke();
     }
     for (const m of L.mines){
       const mx = m.x - camX; if (mx < -60 || mx > W + 60) continue;
       ctx.save(); ctx.translate(mx, m.y); ctx.rotate(m.ph + T * 0.6);
       ctx.beginPath(); for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8, r = i % 2 ? m.r * 0.95 : m.r * 1.5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath();
-      ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 12; ctx.fillStyle = '#4a1230'; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#ff6b7e'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 5; ctx.fillStyle = '#4a1230'; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#ff6b7e'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, m.r * 0.5, 0, 7); ctx.fillStyle = '#ff4056'; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(T * 5 + m.ph); ctx.fill(); ctx.restore();
     }
     for (const sp of L.spikes){
       const sx = sp.x - camX; if (sx < -60 || sx > W + 60) continue;
       ctx.beginPath(); sp.p.forEach((q, i) => i ? ctx.lineTo(q[0] - camX, q[1]) : ctx.moveTo(q[0] - camX, q[1])); ctx.closePath();
       const t = sp.p[2], b = sp.p[0], g = ctx.createLinearGradient(0, b[1], 0, t[1]); g.addColorStop(0, '#b3122e'); g.addColorStop(1, '#ff6b7e');
-      ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 12; ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#ffd0d6'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 5; ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#ffd0d6'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke();
     }
     for (const h of o.hints || []){
       const hx = h.x - camX; if (hx < -300 || hx > W + 300) continue;
@@ -420,20 +479,14 @@ function drawWorld(L, camX, o){
     const g = ctx.createLinearGradient(tr[0].x - camX, 0, px, 0); g.addColorStop(0, `hsla(${hue},100%,75%,0)`); g.addColorStop(1, '#d8fdff');
     ctx.beginPath(); tr.forEach((p, i) => i ? ctx.lineTo(p.x - camX, p.y) : ctx.moveTo(p.x - camX, p.y));
     ctx.strokeStyle = `hsla(${hue},100%,70%,.16)`; ctx.lineWidth = 13; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
-    ctx.strokeStyle = g; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.shadowColor = `hsl(${hue},100%,65%)`; ctx.shadowBlur = 12; ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = g; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.shadowColor = `hsl(${hue},100%,65%)`; ctx.stroke();
   }
   for (const p of o.parts || []){
     const al = clamp(p.life * 2, 0, 1);
     if (p.kind === 'b'){ ctx.strokeStyle = `rgba(210,250,255,${al * 0.7})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x - camX, p.y, p.s, 0, 7); ctx.stroke(); }
     else { ctx.globalAlpha = al; ctx.fillStyle = '#bff'; ctx.fillRect(p.x - camX - p.s / 2, p.y - p.s / 2, p.s, p.s); ctx.globalAlpha = 1; }
   }
-  if (o.showPlayer){
-    const sc = 1 - 0.4 * (o.mini || 0);
-    ctx.save(); ctx.translate(px, o.py); { const gg = ctx.createRadialGradient(0, 0, 2, 0, 0, 28 * sc); gg.addColorStop(0, `hsla(${hue},100%,80%,${0.35 + 0.2 * pul})`); gg.addColorStop(1, `hsla(${hue},100%,70%,0)`); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, 0, 28 * sc, 0, 7); ctx.fill(); }
-    ctx.rotate(o.hold ? -Math.PI / 4 : Math.PI / 4); ctx.scale(sc, sc);
-    ctx.shadowColor = `hsl(${hue},100%,70%)`; ctx.shadowBlur = 18 + 8 * pul; ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-9, -9); ctx.lineTo(-4, 0); ctx.lineTo(-9, 9); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.shadowBlur = 0;
-  }
+  if (o.showPlayer) drawSub(px, o.py, o.hold, 1 - 0.4 * (o.mini || 0));
 }
 function vignette(){
   const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.55, W / 2, H / 2, Math.max(W, H) * 0.85);
@@ -529,47 +582,44 @@ function legend(cx, y){
   txt('벽 · 가시 · 톱날에 닿으면 실패', cx - 160, y, 16, '#e8fbff', 'left', 600);
 }
 function drawMenu(){
-  const cx = W / 2, p = pulse();
-  drawDemo();
-  ctx.fillStyle = 'rgba(2,21,34,.4)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
-  ctx.save(); ctx.translate(cx, 74);
-  ctx.beginPath(); [[-60, 12], [-36, -12], [-12, 12], [12, -12], [36, 12], [60, -12]].forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
-  ctx.strokeStyle = '#e9fdff'; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.shadowColor = '#4de'; ctx.shadowBlur = 18 + 10 * p; ctx.stroke(); ctx.shadowBlur = 0;
-  ctx.translate(60, -12); ctx.rotate(-Math.PI / 4); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-7, -8); ctx.lineTo(-3, 0); ctx.lineTo(-7, 8); ctx.closePath(); ctx.fill(); ctx.restore();
-  ctx.save(); ctx.translate(cx, 148); const sc = 1 + p * 0.012; ctx.scale(sc, sc);
-  const g = ctx.createLinearGradient(0, -34, 0, 34); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#a8f3ff'); g.addColorStop(1, '#4fb4ff');
-  ctx.font = `900 66px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,25,50,.75)'; ctx.lineJoin = 'round'; ctx.strokeText('TIDE RUNNER', 0, 0);
-  ctx.shadowColor = '#3cf'; ctx.shadowBlur = 24; ctx.fillStyle = g; ctx.fillText('TIDE RUNNER', 0, 0); ctx.shadowBlur = 0; ctx.restore();
-  txt('웨 이 브   대 시', cx, 202, 20, '#a8dff0', 'center', 700);
-  ctx.beginPath(); ctx.moveTo(cx - 110, 224); ctx.lineTo(cx + 110, 224); ctx.strokeStyle = 'rgba(160,230,255,.3)'; ctx.lineWidth = 1; ctx.stroke();
-  button(cx - 140, 246, 280, 60, '▶   플레이', () => go(() => { scene = 'levels'; }), {hue:190, size:24});
-  button(cx - 140, 320, 280, 46, '설정', () => go(() => { scene = 'settings'; }), {ghost:true, size:18});
-  button(cx - 140, 376, 280, 46, '도움말', () => go(() => { scene = 'help'; }), {ghost:true, size:18});
-  const tot = save.stars.reduce((a, b) => a + b, 0);
-  for (const [k, lab] of [[-1, `★ ${tot} / 9`], [1, `실패 ${save.deaths}회`]]){
-    rr(cx + k * 78 - 68, 444, 136, 32, 16); ctx.fillStyle = 'rgba(0,10,25,.5)'; ctx.fill(); ctx.strokeStyle = 'rgba(160,230,255,.25)'; ctx.lineWidth = 1; ctx.stroke();
-    txt(lab, cx + k * 78, 460, 15, k < 0 ? '#ffd84a' : '#cfefff', 'center', 700);
-  }  txt('만든 사람  손준호', cx, 504, 15, 'rgba(190,230,245,.7)', 'center', 700);
+  const narrow = W < 820;
+  const x = narrow ? W / 2 : W * .25;
+  ctx.fillStyle = '#081f26'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
+  coverArt(menuArt, 0, -oy, W, H + oy * 2, narrow ? .75 : .5);
+  const shade = ctx.createLinearGradient(0, 0, narrow ? 0 : W, narrow ? H : 0);
+  shade.addColorStop(0, 'rgba(4,20,25,.93)');
+  shade.addColorStop(.47, 'rgba(4,20,25,.68)');
+  shade.addColorStop(1, narrow ? 'rgba(4,20,25,.8)' : 'rgba(4,20,25,.04)');
+  ctx.fillStyle = shade; ctx.fillRect(0, -oy, W, H + oy * 2);
+  ctx.font = '700 75px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f4eee0'; ctx.fillText('TIDE', x, 123); ctx.fillText('RUNNER', x, 197);
+  button(x - 134, 267, 268, 63, '잠수 시작', () => go(() => { scene = 'levels'; }), {size:24});
+  button(x - 134, 344, 126, 50, '설정', () => go(() => { scene = 'settings'; }), {ghost:true, size:18});
+  button(x + 8, 344, 126, 50, '도움말', () => go(() => { scene = 'help'; }), {ghost:true, size:18});
+  const totalStars = save.stars.reduce((total, stars) => total + stars, 0);
+  txt(`★ ${totalStars} / 9   ·   실패 ${save.deaths}회`, x, 442, 16, '#ebe0bd');
+  txt('만든 사람  손준호', x, 491, 17, '#f4eee0');
 }
 function drawLevels(){
-  const cx = W / 2; drawDemo(); ctx.fillStyle = 'rgba(2,21,34,.55)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
-  txt('스테이지 선택', cx, 52, 32, '#fff', 'center', 800, '#3cf');
+  const cx = W / 2; drawBackdrop(0, 0); ctx.fillStyle = 'rgba(4,21,27,.56)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
+  txt('스테이지 선택', cx, 48, 34, '#f4eee0', 'center', 800);
   const cw = 220, ch = 300, gap = 16, tw = cw * 3 + gap * 2;
   LEVELS.forEach((lv, i) => {
     const x = cx - tw / 2 + i * (cw + gap), y = 92, hov = mouse.x >= x && mouse.x <= x + cw && mouse.y >= y && mouse.y <= y + ch;
     if (!trans) ui.push({x, y, w:cw, h:ch, fn:() => openGame(i)});
     ctx.save(); ctx.translate(x + cw / 2, y + ch / 2); const sc = hov ? (mouse.down ? 0.97 : 1.03) : 1; ctx.scale(sc, sc);
-    rr(-cw / 2, -ch / 2, cw, ch, 20); const g = ctx.createLinearGradient(0, -ch / 2, 0, ch / 2); g.addColorStop(0, `hsl(${lv.hue},70%,32%)`); g.addColorStop(1, `hsl(${lv.hue + 10},75%,10%)`);
-    ctx.fillStyle = g; ctx.shadowColor = `hsla(${lv.hue},100%,60%,${hov ? .7 : .35})`; ctx.shadowBlur = 20; ctx.fill(); ctx.shadowBlur = 0;
-    ctx.strokeStyle = `hsla(${lv.hue},100%,75%,.7)`; ctx.lineWidth = 2; ctx.stroke();
-    { const LV = getLevel(i), x0 = LV.LEN * 0.55, span = 3200, pw = 184, ph = 84, top = -126, pt = (xx, yy) => [-pw / 2 + (xx - x0) / span * pw, top + yy / H * ph];
-      ctx.save(); rr(-pw / 2, top, pw, ph, 12); ctx.clip(); ctx.fillStyle = 'rgba(0,10,20,.6)'; ctx.fillRect(-pw / 2, top, pw, ph);
-      ctx.beginPath(); for (let k = 0; k <= 60; k++){ const xx = x0 + k * span / 60, q = pt(xx, LV.ceilAt(xx)); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
-      for (let k = 60; k >= 0; k--){ const xx = x0 + k * span / 60, q = pt(xx, LV.floorAt(xx)); ctx.lineTo(q[0], q[1]); }
-      ctx.closePath(); ctx.fillStyle = `hsla(${lv.hue},80%,60%,.2)`; ctx.fill();
-      for (const f of [LV.ceilAt, LV.floorAt]){ ctx.beginPath(); for (let k = 0; k <= 60; k++){ const xx = x0 + k * span / 60, q = pt(xx, f(xx)); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.strokeStyle = `hsl(${lv.hue},100%,76%)`; ctx.lineWidth = 2; ctx.stroke(); }
-      ctx.restore(); rr(-pw / 2, top, pw, ph, 12); ctx.strokeStyle = `hsla(${lv.hue},100%,80%,.4)`; ctx.lineWidth = 1; ctx.stroke(); }
+    rr(-cw / 2, -ch / 2, cw, ch, 12);
+    ctx.fillStyle = '#0c2b33'; ctx.fill();
+    ctx.save(); ctx.clip();
+    coverArt(stageArt[i], -cw / 2, -ch / 2, cw, 130);
+    const fade = ctx.createLinearGradient(0, -63, 0, -16);
+    fade.addColorStop(0, 'rgba(12,43,51,0)'); fade.addColorStop(1, '#0c2b33');
+    ctx.fillStyle = fade; ctx.fillRect(-cw / 2, -63, cw, 47);
+    ctx.restore();
+    rr(-cw / 2, -ch / 2, cw, ch, 12);
+    ctx.strokeStyle = hov ? '#e6ab59' : 'rgba(244,238,224,.35)';
+    ctx.lineWidth = hov ? 2 : 1;
+    ctx.stroke();
     txt(lv.name, 0, -18, 30, '#fff', 'center', 900); txt(lv.en, 0, 10, 14, `hsl(${lv.hue},100%,80%)`, 'center', 700);
     txt('●'.repeat(lv.diff) + '○'.repeat(3 - lv.diff), 0, 38, 18, '#ffe27a');
     txt(['쉬움', '보통', '어려움'][i], 0, 62, 15, 'rgba(255,255,255,.75)', 'center', 600);
@@ -582,7 +632,7 @@ function drawLevels(){
   });
   button(cx - 250, 412, 240, 48, wantPractice ? '연습 모드: 켜짐' : '연습 모드: 꺼짐', () => { wantPractice = !wantPractice; }, {hue:wantPractice ? 140 : 210, on:wantPractice, size:18});
   button(cx + 10, 412, 240, 48, '← 뒤로', () => go(() => { scene = 'menu'; }), {ghost:true, size:18});
-  txt(wantPractice ? '체크포인트가 자동으로 놓이고 죽으면 거기서 부활 (기록 저장 X)' : '별: 3번 이하 시도 ★★★ · 12번 이하 ★★ · 그 외 ★', cx, 484, 15, 'rgba(255,255,255,.7)', 'center', 600);
+  txt(wantPractice ? '체크포인트에서 재시작 · 연습 최고 기록은 별도로 저장' : '별: 3번 이하 시도 ★★★ · 12번 이하 ★★ · 그 외 ★', cx, 484, 15, 'rgba(255,255,255,.7)', 'center', 600);
 }
 function drawSettings(){
   const cx = W / 2; drawDemo(); ctx.fillStyle = 'rgba(2,21,34,.65)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
@@ -614,7 +664,10 @@ function drawHelp(){
 function hudBar(L){
   const prog = clamp(G.wx / L.LEN, 0, 1), bw = Math.min(520, W * 0.5), bx = (W - bw) / 2;
   rr(bx, 18, bw, 12, 6); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fill();
-  if (prog > 0.003){ rr(bx, 18, Math.max(12, bw * prog), 12, 6); const g = ctx.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, `hsl(${L.c.hue},100%,60%)`); g.addColorStop(1, '#fff'); ctx.fillStyle = g; ctx.fill(); }
+  if (prog > 0.003){
+    rr(bx, 18, Math.max(8, bw * prog), 12, 6);
+    ctx.fillStyle = '#e6ab59'; ctx.fill();
+  }
   for (const [zs, col] of [[L.c.mini, 'rgba(255,106,213,.9)'], [L.c.fast, 'rgba(255,216,74,.9)']]) for (const [za, zb] of zs){ ctx.fillStyle = col; ctx.fillRect(bx + bw * za, 32, bw * (Math.min(zb, 1) - za), 3); }
   ctx.fillStyle = '#9dffb0'; for (const c of G.cps){ const mx = bx + bw * c.x / L.LEN; ctx.beginPath(); ctx.moveTo(mx, 14); ctx.lineTo(mx + 5, 24); ctx.lineTo(mx, 34); ctx.lineTo(mx - 5, 24); ctx.closePath(); ctx.fill(); }
   txt(Math.floor(prog * 100) + '%', W / 2, 50, 20, '#fff', 'center', 800, '#000');
@@ -623,14 +676,15 @@ function drawGame(){
   const L = G.L, c = L.c, cx = W / 2, px = W * 0.28, camX = G.wx - px, prog = clamp(G.wx / L.LEN, 0, 1), pul = pulse();
   ctx.save();
   if (G.shake > 0){ const m = 14 * G.shake / 0.25; ctx.translate((Math.random() - .5) * m, (Math.random() - .5) * m); }
-  drawWorld(L, camX, {hue:c.hue + prog * 14, prog, pul, hazards:true, hints:L.hints, cps:G.practice ? G.cps : null, trail:G.trail, parts:G.parts, px, py:G.wy, hold:G.hold, showPlayer:G.mode === 'play', mini:L.zoneF(c.mini, G.wx, 150)});
+  drawWorld(L, camX, {hue:c.hue + prog * 14, pul, hazards:true, hints:L.hints, cps:G.practice ? G.cps : null, trail:G.trail, parts:G.parts, px, py:G.wy, hold:G.hold, showPlayer:G.mode === 'play', mini:L.zoneF(c.mini, G.wx, 150)});
   ctx.restore();
   vignette();
   if (G.flash > 0){ ctx.fillStyle = `rgba(255,60,80,${G.flash})`; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40); }
   // HUD
   if (G.mode !== 'ready' && G.mode !== 'win') hudBar(L);
   if (G.mode === 'play' || G.mode === 'dead'){
-    button(14, 14, 44, 44, '❚❚', () => setPause(true), {ghost:true, size:15, r:22});
+    const pauseSize = Math.max(44, 44 / S);
+    button(14, 14, pauseSize, pauseSize, '❚❚', () => setPause(true), {ghost:true, size:15, r:9});
     rr(W - 128, 12, 114, 46, 14); ctx.fillStyle = 'rgba(0,10,25,.45)'; ctx.fill(); ctx.strokeStyle = 'rgba(160,230,255,.25)'; ctx.lineWidth = 1; ctx.stroke();
     txt(`시도 ${G.attempts}`, W - 71, 28, 15, '#fff', 'center', 800); txt(`${c.name}`, W - 71, 46, 13, `hsl(${c.hue},100%,80%)`, 'center', 700);
     if (G.practice){
@@ -647,7 +701,7 @@ function drawGame(){
     txt(c.name, cx, 70, 38, '#fff', 'center', 900, `hsl(${c.hue},100%,60%)`); txt(c.en + (G.practice ? '  ·  PRACTICE' : ''), cx, 106, 15, `hsl(${c.hue},100%,80%)`, 'center', 700);
     drawHowTo(cx, 132); legend(cx, 290);
     if (c.mini.length || c.fast.length) txt('분홍 문 = 미니 · 노란 문 = 고속', cx, 322, 16, '#e8fbff', 'center', 600);
-    if (G.practice) txt('연습 모드 · 체크포인트 자동 · 기록 저장 안 됨', cx, 352, 15, '#9dffb0', 'center', 700);
+    if (G.practice) txt('연습 모드 · 자동 체크포인트 · 연습 기록 저장', cx, 352, 15, '#9dffb0', 'center', 700);
     ctx.globalAlpha = 0.6 + 0.4 * Math.sin(T * 4); txt('화면을 눌러 시작', cx, 420, 26, '#fff', 'center', 800, '#3cf'); ctx.globalAlpha = 1;
     button(16, H - 60, 120, 44, '← 뒤로', () => go(() => { scene = 'levels'; }), {ghost:true, size:16});
   }
@@ -661,12 +715,12 @@ function drawGame(){
   }
   if (G.mode === 'win'){
     const a = clamp(G.winT * 2, 0, 1); ctx.fillStyle = `rgba(2,21,34,${0.72 * a})`; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
-    for (const q of G.conf){ ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillStyle = q.c; ctx.fillRect(-4, -2, 8, 4); ctx.restore(); }
+    for (const q of G.conf){ ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillStyle = '#e6ab59'; ctx.fillRect(-2, -1, 4, 2); ctx.restore(); }
     ctx.globalAlpha = a; panel(cx - 230, 38, 460, 452, c.hue);
-    txt(G.practice ? '연습 클리어!' : '스테이지 클리어!', cx, 100, 44, '#fff', 'center', 900, '#3cf');
+    txt(G.practice ? '연습 클리어' : '탐사 완료', cx, 100, 44, '#f4eee0', 'center', 900);
     const sc = G.stars; for (let i = 0; i < 3; i++){ const on = i < sc && G.winT > 0.3 + i * 0.25; txt(on ? '★' : '☆', cx + (i - 1) * 62, 170, on ? 58 : 50, on ? '#ffd84a' : 'rgba(255,255,255,.35)', 'center', 900, on ? '#fa0' : null); }
     txt(`${c.name}  ·  시도 ${G.attempts}회  ·  ${Math.floor(G.runT)}초`, cx, 234, 18, '#e8fbff', 'center', 600);
-    if (G.practice) txt('연습 모드는 별과 기록이 저장되지 않아요', cx, 262, 15, '#9dffb0', 'center', 600);
+    if (G.practice) txt('연습 최고 기록에 반영되며 별은 지급되지 않아요', cx, 262, 15, '#9dffb0', 'center', 600);
     button(cx - 130, 296, 260, 52, '다시 도전', () => go(() => { G.attempts = 1; G.cps = []; G.runT = 0; placeStart(); G.mode = 'ready'; beatReset(); }), {hue:190, size:20});
     if (G.lv < 2) button(cx - 130, 360, 260, 46, '다음 스테이지 ▶', () => { openGame(G.lv + 1); }, {hue:150, size:18});
     button(cx - 130, G.lv < 2 ? 416 : 360, 260, 44, '스테이지 선택', () => go(() => { scene = 'levels'; }), {ghost:true, size:17});
@@ -727,9 +781,9 @@ function loop(now){
     acc += d; while (acc >= STEP){ physStep(STEP); acc -= STEP; }
     if (G.shake > 0) G.shake = Math.max(0, G.shake - d); if (G.flash > 0) G.flash = Math.max(0, G.flash - d * 1.6);
     if (G.mode === 'win'){ G.winT += d; for (const q of G.conf){ q.x += q.vx * d; q.y += q.vy * d; q.r += q.vr * d; if (q.y > H + oy + 20){ q.y = -20; } } }
-  } else demoStep(d);
+  } else if (scene === 'settings' || scene === 'help') demoStep(d);
   oy = Math.max(0, (innerHeight / S - H) / 2);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#021522'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#071c22'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(dpr * S, 0, 0, dpr * S, 0, dpr * S * oy);
   ui = [];
   if (scene === 'game') drawGame(); else if (scene === 'menu') drawMenu(); else if (scene === 'levels') drawLevels(); else if (scene === 'settings') drawSettings(); else drawHelp();
