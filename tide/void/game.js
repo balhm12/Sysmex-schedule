@@ -390,6 +390,7 @@ const menu = $("menu"),
   hud = $("hud"),
   buttons = [...$("actions").children];
 function screen(html) {
+  resetInput();
   menu.hidden = false;
   hud.hidden = true;
   menu.innerHTML =
@@ -555,7 +556,9 @@ function home() {
   fitCraft();
   bubble.visible = false;
   screen(
-    "<h1>VOID<br><span>BREAKER</span></h1><p>행성을 피하고 외계 함대를 돌파하세요.<br>드래그 · WASD 이동　/　자동 사격</p>" +
+    "<h1>VOID<br><span>BREAKER</span></h1><p>행성을 피하고 외계 함대를 돌파하세요.<br>" +
+      controls +
+      "</p>" +
       btn("출격　↗", "start(" + level + ")", "primary") +
       btn("항로 선택", "routes()") +
       btn("격납고", "hangar()") +
@@ -657,11 +660,12 @@ function clearField() {
   objects = [];
 }
 function start(n, endless = false) {
+  resetInput();
   if (window.AudioContext) {
     audio ??= new AudioContext();
     audio.resume();
   }
-  tap = -1;
+  tap = null;
   $("boss").hidden = $("mark").hidden = true;
   clearField();
   level = n;
@@ -670,6 +674,7 @@ function start(n, endless = false) {
   mode = "play";
   menu.hidden = true;
   hud.hidden = false;
+  measureControls();
   finale = impact = beat = nextNote = 0;
   run = score = kills = fire = dodge = grace = until = tx = ty = 0;
   energy = 50;
@@ -727,6 +732,15 @@ function pauseMenu() {
   mode = "pause";
   screen(
     "<h2>일시정지</h2>" +
+      (mobile
+        ? btn(
+            "감도 " +
+              { 1: "낮음", 1.45: "보통", 1.9: "높음" }[
+                save.sensitivity ?? 1.45
+              ],
+            "sensitivity()",
+          )
+        : "") +
       btn(save.musicOff ? "음악 켜기" : "음악 끄기", "musicSwitch()") +
       btn(save.muted ? "소리 켜기" : "소리 끄기", "soundSwitch()") +
       btn("계속", "resume()", "primary") +
@@ -738,27 +752,106 @@ function pauseMenu() {
 function resume() {
   mode = "play";
   hud.hidden = false;
+  measureControls();
   menu.hidden = true;
 }
 $("pause").onclick = pauseMenu;
 onblur = () => {
   if (mode === "play") pauseMenu();
 };
-let tap = -1;
-renderer.domElement.onpointerdown = (e) => {
-  if (mode !== "play") return;
-  if (clock - tap < 0.27) use(2);
-  tap = clock;
-  drag = [e.pointerId, e.clientX, e.clientY, tx, ty];
-  e.target.setPointerCapture(e.pointerId);
-};
-renderer.domElement.onpointermove = (e) => {
-  if (drag?.[0] === e.pointerId) {
-    tx = drag[3] + ((e.clientX - drag[1]) * width) / innerWidth;
-    ty = drag[4] - ((e.clientY - drag[2]) * height) / innerHeight;
+const mobile = navigator.maxTouchPoints > 0;
+const controls = mobile
+  ? "한 손 드래그로 이동 · 두 번 탭으로 회피"
+  : "드래그 · WASD 이동　/　자동 사격";
+let tap = null;
+function resetInput() {
+  drag = null;
+  tap = null;
+  keys = {};
+  $("stick").hidden = true;
+}
+const surface = renderer.domElement;
+surface.onpointerdown = (e) => {
+  if (mode !== "play" || drag || finale) return;
+  const x = e.clientX,
+    y = e.clientY;
+  drag = {
+    id: e.pointerId,
+    x,
+    y,
+    startX: x,
+    startY: y,
+    start: e.timeStamp,
+    moved: false,
+  };
+  surface.setPointerCapture(e.pointerId);
+  if (e.pointerType === "touch") {
+    const stick = $("stick");
+    stick.hidden = false;
+    stick.style.left = x + "px";
+    stick.style.top = y + "px";
+    stick.firstChild.style.transform = "";
   }
 };
-renderer.domElement.onlostpointercapture = () => (drag = null);
+surface.onpointermove = (e) => {
+  if (drag?.id !== e.pointerId) return;
+  const gain = e.pointerType === "touch" ? (save.sensitivity ?? 1.45) : 1;
+  const dx = e.clientX - drag.startX,
+    dy = e.clientY - drag.startY;
+  const length = Math.hypot(dx, dy);
+  if (length > 9) drag.moved = true;
+  const k = Math.min(1, 24 / Math.max(1, length));
+  $("stick").firstChild.style.transform =
+    "translate(" + dx * k + "px," + dy * k + "px)";
+  tx = clamp(tx + (((e.clientX - drag.x) * width) / innerWidth) * gain, 7);
+  ty = Math.max(
+    -3.1,
+    Math.min(4.6, ty - (((e.clientY - drag.y) * height) / innerHeight) * gain),
+  );
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+};
+surface.onpointerup = (e) => {
+  if (drag?.id !== e.pointerId) return;
+  const short = !drag.moved && e.timeStamp - drag.start < 230;
+  if (
+    short &&
+    tap &&
+    e.timeStamp - tap.time < 310 &&
+    Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 42
+  ) {
+    use(2);
+    tap = null;
+  } else tap = short ? { x: e.clientX, y: e.clientY, time: e.timeStamp } : null;
+  drag = null;
+  $("stick").hidden = true;
+};
+surface.onlostpointercapture = surface.onpointercancel = (e) => {
+  if (drag?.id === e.pointerId) resetInput();
+};
+function sensitivity() {
+  save.sensitivity = { 1.45: 1.9, 1.9: 1, 1: 1.45 }[save.sensitivity ?? 1.45];
+  persist();
+  pauseMenu();
+}
+let reserved = 63;
+function measureControls() {
+  if (!hud.hidden)
+    reserved = innerHeight - $("actions").getBoundingClientRect().top + 4;
+}
+let portrait = innerHeight > innerWidth;
+addEventListener("resize", () => {
+  const now = innerHeight > innerWidth;
+  if (now !== portrait) {
+    resetInput();
+    if (mode === "play") pauseMenu();
+  }
+  measureControls();
+  portrait = now;
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && mode === "play") pauseMenu();
+});
 onkeydown = (e) => {
   if (e.repeat) return;
   if (e.code === "Escape") {
@@ -1081,7 +1174,7 @@ function update(dt) {
     tx += dt * (level === 8 ? -p.x * 0.47 : Math.sin(run * 2) * 3);
   tx = clamp(tx, 7);
   ty = Math.max(
-    -height * 0.5 + 2.4 + (63 * height) / innerHeight,
+    -height * 0.5 + 2.4 + (reserved * height) / innerHeight,
     -3.1,
     Math.min(4.6, ty),
   );
@@ -1275,7 +1368,7 @@ function update(dt) {
         : timers
             .map((v, i) => (v ? items[i] + " " + Math.ceil(v) + "s" : ""))
             .filter(Boolean)
-            .join("　") || (run < 3 ? "드래그 · WASD 이동　/　자동 사격" : "");
+            .join("　") || (run < 3 ? controls : "");
   buttons.forEach((b, i) => {
     let label =
       i < 2

@@ -273,6 +273,78 @@
         background: linear-gradient(0deg, #020819, transparent);
       }
     }
+    body {
+      touch-action: auto;
+      overscroll-behavior: none;
+    }
+    canvas {
+      touch-action: none;
+    }
+    #stick {
+      position: fixed;
+      transform: translate(-50%, -50%);
+      width: 68px;
+      height: 68px;
+      border: 1px solid #a6edff6b;
+      border-radius: 50%;
+      background: #10284230;
+    }
+    #stick i {
+      display: block;
+      margin: 22px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #bff8ff88;
+    }
+    @media (pointer: coarse) {
+      button {
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #menu {
+        padding-top: max(12px, env(safe-area-inset-top));
+        padding-right: max(4vw, env(safe-area-inset-right));
+      }
+      #pause {
+        width: 48px;
+        height: 48px;
+      }
+      #actions {
+        gap: 5px;
+        padding-inline: max(4px, env(safe-area-inset-left))
+          max(4px, env(safe-area-inset-right));
+      }
+      #actions button {
+        flex: 1;
+        max-width: 132px;
+        min-width: 0;
+        min-height: 54px;
+        margin: 0;
+        padding: 6px 2px;
+        white-space: nowrap;
+        font-size: clamp(11px, 3.4vw, 15px);
+      }
+      #actions button:last-child {
+        flex: 1.25;
+      }
+      #actions button:last-child:enabled {
+        background: #ffbe60;
+        color: #172133;
+      }
+      #info {
+        font-size: 13px;
+      }
+      #status {
+        font-size: clamp(12px, 3.4vw, 15px);
+      }
+      #menu:has(.grid) section {
+        margin-block: auto;
+      }
+      #menu:has(.grid) {
+        background: #031226b8;
+      }
+    }
   </style>
   <script src="three.js"></script>
   <div id="hud" hidden>
@@ -286,6 +358,7 @@
     <div id="mark" hidden></div>
     <div id="info"></div>
     <div id="labels"></div>
+    <div id="stick" hidden><i></i></div>
     <div id="actions">
       <button></button><button></button><button></button><button></button>
     </div>
