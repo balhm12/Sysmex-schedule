@@ -414,12 +414,145 @@ function sky(n) {
   document.body.style.backgroundImage =
     "linear-gradient(#02061612,#02061655),url(" + skies[n] + ".webp)";
 }
+const kits = fleet.map((_, i) => {
+  const mount = new T.Group();
+  ship.add(mount);
+  for (const s of [-1, 1]) {
+    const fin = (x, y, z, w, h, l, pitch, sweep, mat = alloy) => {
+      const mesh = part(mount, diamond, white, s * x, y, z, w, h, l);
+      mesh.material = mat;
+      mesh.rotation.set(pitch, s * sweep, 0);
+    };
+    switch (i) {
+      case 0:
+        fin(0.31, 0.04, -1, 0.12, 0.05, 0.41, 0, 0.9, paint);
+        break;
+      case 1:
+        fin(1.18, 0, -0.18, 0.18, 0.19, 1.25, 0, 0, graphite);
+        fin(1.18, 0.1, -0.49, 0.09, 0.09, 1, 0, 0, paint);
+        glow(mount, s * 1.18, 0, 1, 0.55);
+        break;
+      case 2:
+        fin(0.89, 0.19, 0.06, 0.52, 0.32, 1.14, 0, 0.28);
+        fin(0.92, 0.39, 0.13, 0.26, 0.15, 0.86, 0, 0.28, paint);
+        fin(0.94, 0.05, 0.91, 0.34, 0.28, 0.36, 0, 0, graphite);
+        break;
+      case 3:
+        for (const sign of [-1, 1]) {
+          fin(
+            0.82,
+            sign * 0.36,
+            0.19,
+            0.225,
+            0.12,
+            1.08,
+            -sign * 0.53,
+            1.06,
+            graphite,
+          );
+          fin(
+            0.82,
+            sign * 0.43,
+            0.19,
+            0.124,
+            0.08,
+            1.08,
+            -sign * 0.53,
+            1.06,
+            paint,
+          );
+        }
+        break;
+      case 4:
+        fin(0.98, 0.08, -0.45, 0.21, 0.084, 1.22, 0, -0.56);
+        fin(1.02, 0.148, -0.45, 0.076, 0.04, 1.18, 0, -0.56, paint);
+        break;
+      case 5:
+        const coil = part(
+          mount,
+          ring,
+          ice,
+          s * 0.84,
+          0.08,
+          0.46,
+          0.61,
+          0.61,
+          0.61,
+          true,
+        );
+        coil.rotation.x = 1.1;
+        coil.material = paint;
+        fin(0.84, 0.1, 0.48, 0.15, 0.23, 0.85, 0, 0, graphite);
+        glow(mount, s * 0.84, 0.23, 0.63, 0.96);
+    }
+  }
+  return mount;
+});
+function fitCraft() {
+  paint.color.set(colors[save.craft]);
+  kits.forEach((g, i) => (g.visible = save.craft === i));
+}
+const bosses = ["일식의 감시자", "빙하 군주", "중력 포식자", "공허의 심장"];
+function crown(o) {
+  const rank = Math.floor(level / 3),
+    count = 6 + rank * 2;
+  o.rank = rank;
+  o.volley = 0;
+  o.rotor = new T.Group();
+  o.m.add(o.rotor);
+  for (let j = 0; j < count; j++) {
+    const pivot = new T.Group();
+    pivot.rotation.z = (j * Math.PI * 2) / count;
+    o.rotor.add(pivot);
+    const wing = part(
+      pivot,
+      diamond,
+      0x826999,
+      0,
+      0.99,
+      -0.23,
+      0.28,
+      0.71,
+      0.32,
+    );
+    wing.rotation.x = 0.36;
+    wing.rotation.z = 0.29;
+    part(
+      pivot,
+      diamond,
+      0xff526c,
+      0.03,
+      1.09,
+      0.02,
+      0.045,
+      0.39,
+      0.07,
+      true,
+    ).rotation.z = 0.29;
+    part(pivot, rock, 0x363052, 0, 0.71, 0.08, 0.29, 0.27, 0.23);
+  }
+  glow(o.m, 0, 0, 0.93, 2.4, plasma);
+}
+function barrage(o) {
+  const phase = o.hp <= o.total / 2;
+  const spread = (o.rank + o.volley++) % 4;
+  const count = phase ? 5 : 3;
+  for (let j = 0; j < count; j++) {
+    const f = (j - (count - 1) / 2) * 1.85;
+    const angle = [0, Math.PI / 2, 0.67, -0.67][spread];
+    shot(o, f * Math.cos(angle), f * Math.sin(angle));
+  }
+  tone(180, 48, 0.28);
+  o.lock = null;
+  o.cool = phase ? 1.38 : 1.85;
+}
+
 function home() {
   mode = "home";
   cam.position.y = 0;
   clearField();
   sky(3);
-  paint.color.set(colors[save.craft]);
+  fitCraft();
   bubble.visible = false;
   screen(
     "<h1>VOID<br><span>BREAKER</span></h1><p>행성을 피하고 외계 함대를 돌파하세요.<br>드래그 · WASD 이동　/　자동 사격</p>" +
@@ -459,7 +592,7 @@ function routes() {
   );
 }
 function hangar() {
-  paint.color.set(colors[save.craft]);
+  fitCraft();
   screen(
     "<h2>격납고　" +
       save.credits +
@@ -529,6 +662,7 @@ function start(n, endless = false) {
     audio.resume();
   }
   tap = -1;
+  $("boss").hidden = $("mark").hidden = true;
   clearField();
   level = n;
   infinite = endless;
@@ -737,11 +871,15 @@ function enemy(t) {
     part(m, box, red, s * 0.83, 0, 0.41, 0.075, 0.085, 1, true);
   }
   if (t >= 2) part(m, ring, red, 0, 0, 0, 1.1, 1.1, 1.1, true);
-  if (big) boss = o;
+  if (big) {
+    boss = o;
+    crown(o);
+  }
 }
 function hit(o, n) {
   if (o.dead) return;
   o.hp -= n;
+  o.flash = 0.08;
   if (o.hp <= 0) {
     tone(320, 55, 0.18);
     o.dead = true;
@@ -782,12 +920,14 @@ function supply() {
   part(o.m, ring, colors[i], 0, 0, 0, 1.1, 1.1, 1.1, true);
   o.label.style.color = "#" + colors[i].toString(16);
 }
-function shot(o, offset) {
+function shot(o, offset, vertical = 0) {
+  const target = o.lock || ship.position;
   let p = o.p,
     b = spawn("bolt", p.x, p.y, p.z, 0.41),
     time = Math.max(0.45, -p.z / 16);
-  b.vx = (ship.position.x - p.x) / time + offset;
-  b.vy = (ship.position.y - p.y) / time;
+  b.vx = (target.x - p.x) / time + offset;
+  b.vy = (target.y - p.y) / time + vertical;
+  glow(b.m, 0, 0, 0.25, 1.7, plasma);
   part(b.m, sphere, red, 0, 0, 0, 0.29, 0.29, 0.48, true);
 }
 function autoFire() {
@@ -926,15 +1066,28 @@ function update(dt) {
             q.x += clamp(p.x - q.x, 2) * d;
             q.y += clamp(p.y - q.y, 2) * d;
           } else q.x = o.base + Math.sin(o.age * 1.3) * (o === boss ? 5 : 1);
+          if (o.flash > 0) {
+            o.flash -= dt;
+            m.scale.setScalar(o.r * (1 + o.flash));
+          } else m.scale.setScalar(o.r);
           m.rotation.z = Math.sin(o.age * 2) * 0.25;
-          o.cool -= d;
-          if (o.cool <= 0 && q.z < -7 && q.z > -42) {
-            shot(o, 0);
-            if (o === boss) {
-              shot(o, 2);
-              shot(o, -2);
+          if (o === boss) {
+            q.y = 4.8 + Math.sin(o.age * 1.1) * 0.65;
+            o.rotor.rotation.z += d * (o.hp > o.total / 2 ? 0.35 : -0.74);
+            if (q.z > -31) {
+              o.cool -= d;
+              if (o.cool < 0.76 && !o.lock) {
+                o.lock = p.clone();
+                tone(330, 660, 0.21);
+              }
+              if (o.cool <= 0) barrage(o);
             }
-            o.cool = o === boss ? 0.92 : 2.3;
+          } else {
+            o.cool -= d;
+            if (o.cool <= 0 && q.z < -7 && q.z > -42) {
+              shot(o, 0);
+              o.cool = 2.3;
+            }
           }
         }
         break;
@@ -980,6 +1133,18 @@ function update(dt) {
       o.p.z > -34 &&
       Math.hypot(o.p.x - p.x, o.p.y - p.y) < o.r + 0.47,
   );
+  $("mark").hidden = !boss?.lock;
+  if (boss?.lock) {
+    const v = boss.lock.clone().project(cam);
+    $("mark").style.left = (1 + v.x) * 50 + "%";
+    $("mark").style.top = (1 - v.y) * 50 + "%";
+  }
+  $("boss").hidden = !boss;
+  if (boss) {
+    $("boss").textContent =
+      bosses[boss.rank] + (boss.hp <= boss.total / 2 ? "　Ⅱ" : "　Ⅰ");
+    $("boss").style.setProperty("--life", (100 * boss.hp) / boss.total + "%");
+  }
   let stat =
     "♥ " +
     hp +
@@ -996,16 +1161,20 @@ function update(dt) {
     "　 " +
     score;
   $("status").textContent = stat;
+  $("energy").style.width = energy + "%";
+  $("health").style.width = (100 * hp) / maxHP() + "%";
   $("info").textContent = danger
     ? danger.p.x > 0
       ? "◀ 왼쪽으로 회피"
       : "오른쪽으로 회피 ▶"
-    : until > run
-      ? notice
-      : timers
-          .map((v, i) => (v ? items[i] + " " + Math.ceil(v) + "s" : ""))
-          .filter(Boolean)
-          .join("　") || (run < 3 ? "드래그 · WASD 이동　/　자동 사격" : "");
+    : boss?.lock
+      ? "조준 고정 · 이동하세요"
+      : until > run
+        ? notice
+        : timers
+            .map((v, i) => (v ? items[i] + " " + Math.ceil(v) + "s" : ""))
+            .filter(Boolean)
+            .join("　") || (run < 3 ? "드래그 · WASD 이동　/　자동 사격" : "");
   buttons.forEach((b, i) => {
     let label =
       i < 2
@@ -1040,6 +1209,10 @@ function loop(now) {
     ship.scale.setScalar(
       portrait ? Math.min(4.4, height * 0.105) : Math.min(width * 0.122, 3.1),
     );
+    if (!portrait && menu.querySelector(".grid")) {
+      ship.position.x = width * 0.27;
+      ship.scale.multiplyScalar(0.74);
+    }
     ship.rotation.set(0.46, -0.98 + Math.sin(clock * 0.45) * 0.16, -0.34);
   }
   if (mode === "play") {

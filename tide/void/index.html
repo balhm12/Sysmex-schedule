@@ -222,11 +222,68 @@
         margin: 4px;
       }
     }
+    #boss {
+      margin: 12px auto;
+      width: min(320px, 68vw);
+      font-size: 13px;
+      text-align: center;
+      padding-bottom: 7px;
+      background: linear-gradient(
+          to right,
+          #ff496c var(--life),
+          #44223b var(--life)
+        )
+        bottom/100% 4px no-repeat;
+    }
+    #mark {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 54px;
+      height: 54px;
+      border: 2px dashed #ff685c;
+      border-radius: 50%;
+      box-shadow:
+        0 0 14px #ff453a66,
+        inset 0 0 12px #ff453a88;
+    }
+    #meters {
+      width: min(56vw, 260px);
+      margin-top: 7px;
+      background: #15273d;
+    }
+    #meters div {
+      height: 4px;
+      background: #5bf4ef;
+      margin-bottom: 3px;
+    }
+    #meters #energy {
+      background: #ffc16a;
+      height: 3px;
+    }
+    #menu:has(.on):has(h2) {
+      background: linear-gradient(90deg, #020819ef, transparent);
+    }
+    @media (orientation: landscape) {
+      .grid {
+        width: min(46vw, 600px);
+      }
+    }
+    @media (orientation: portrait) {
+      #menu:has(.on) {
+        background: linear-gradient(0deg, #020819, transparent);
+      }
+    }
   </style>
   <script src="three.js"></script>
   <div id="hud" hidden>
     <button id="pause">Ⅱ</button>
     <div id="status"></div>
+    <div id="meters">
+      <div id="health"></div>
+      <div id="energy"></div>
+    </div>
+    <div id="boss" hidden></div>
+    <div id="mark" hidden></div>
     <div id="info"></div>
     <div id="labels"></div>
     <div id="actions">
