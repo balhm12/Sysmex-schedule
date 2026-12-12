@@ -394,7 +394,16 @@ function button(x, y, w, h, label, fn, o = {}){
   const hov = mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h, act = hov && mouse.down;
   registerButton(x, y, w, h, o.label ?? label, fn, o.on);
   ctx.save(); ctx.translate(x + w / 2, y + h / 2); const sc = act ? 0.96 : hov ? 1.03 : 1; ctx.scale(sc, sc);
-  rr(-w / 2, -h / 2, w, h, o.r ?? (o.console ? 12 : 9));
+  if (o.console){
+    const left = -w / 2, top = -h / 2, right = w / 2, bottom = h / 2;
+    const cut = 10;
+    ctx.beginPath();
+    ctx.moveTo(left + cut, top); ctx.lineTo(right - cut, top);
+    ctx.lineTo(right, top + cut); ctx.lineTo(right, bottom - cut);
+    ctx.lineTo(right - cut, bottom); ctx.lineTo(left + cut, bottom);
+    ctx.lineTo(left, bottom - cut); ctx.lineTo(left, top + cut);
+    ctx.closePath();
+  } else rr(-w / 2, -h / 2, w, h, o.r ?? 9);
   if (o.console){
     const surface = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
     surface.addColorStop(0, o.ghost ? (hov ? '#2b5157' : '#1c373c') : (hov ? '#ffe0a6' : '#f2cd8c'));
@@ -1261,25 +1270,48 @@ function hudBar(L){
   ctx.fillStyle = '#9dffb0'; for (const c of G.cps){ const mx = bx + bw * c.x / L.LEN; ctx.beginPath(); ctx.moveTo(mx, 14); ctx.lineTo(mx + 5, 24); ctx.lineTo(mx, 34); ctx.lineTo(mx - 5, 24); ctx.closePath(); ctx.fill(); }
   txt(Math.floor(prog * 100) + '%', W / 2, 50, 20, '#fff', 'center', 800, '#000');
 }
+function diveFrame(x, y, w, h){
+  ctx.beginPath();
+  ctx.moveTo(x + 69, y);
+  ctx.lineTo(x + w - 74, y);
+  ctx.quadraticCurveTo(x + w - 51, y, x + w - 35, y + 18);
+  ctx.lineTo(x + w - 9, y + 46);
+  ctx.quadraticCurveTo(x + w, y + 56, x + w, y + 74);
+  ctx.lineTo(x + w, y + h - 57);
+  ctx.quadraticCurveTo(x + w, y + h - 44, x + w - 12, y + h - 32);
+  ctx.lineTo(x + w - 29, y + h - 13);
+  ctx.quadraticCurveTo(x + w - 40, y + h, x + w - 58, y + h);
+  ctx.lineTo(x + 59, y + h);
+  ctx.quadraticCurveTo(x + 43, y + h, x + 32, y + h - 14);
+  ctx.lineTo(x + 8, y + h - 43);
+  ctx.quadraticCurveTo(x, y + h - 54, x, y + h - 71);
+  ctx.lineTo(x, y + 98);
+  ctx.quadraticCurveTo(x, y + 78, x + 15, y + 59);
+  ctx.lineTo(x + 48, y + 13);
+  ctx.quadraticCurveTo(x + 57, y, x + 69, y);
+  ctx.closePath();
+}
+
 function divePanel(x, y, width, height, stage, imageHeight){
   ctx.save();
-  rr(x, y, width, height, 20);
+  diveFrame(x, y, width, height);
   ctx.fillStyle = '#10282d';
-  ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 28; ctx.fill(); ctx.shadowBlur = 0;
+  ctx.shadowColor = 'rgba(0,0,0,.46)'; ctx.shadowBlur = 24; ctx.fill(); ctx.shadowBlur = 0;
   ctx.clip();
   coverArt(stageArt[stage], x, y, width, imageHeight, .63);
   const shade = ctx.createLinearGradient(0, y, 0, y + imageHeight);
-  shade.addColorStop(0, 'rgba(3,17,23,.48)');
-  shade.addColorStop(.48, 'rgba(6,25,31,.64)');
+  shade.addColorStop(0, 'rgba(3,17,23,.40)');
+  shade.addColorStop(.48, 'rgba(6,25,31,.58)');
   shade.addColorStop(1, '#10282d');
   ctx.fillStyle = shade; ctx.fillRect(x, y, width, imageHeight);
   ctx.restore();
 
-  rr(x, y, width, height, 20);
-  ctx.strokeStyle = '#628584'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x + 24, y + 2); ctx.lineTo(x + width - 24, y + 2);
-  ctx.strokeStyle = 'rgba(226,217,184,.4)'; ctx.lineWidth = 1; ctx.stroke();
+  diveFrame(x, y, width, height);
+  const edge = ctx.createLinearGradient(x, y, x + width, y + height);
+  edge.addColorStop(0, '#a9b6a2');
+  edge.addColorStop(.56, '#537674');
+  edge.addColorStop(1, '#314f56');
+  ctx.strokeStyle = edge; ctx.lineWidth = 2.4; ctx.stroke();
 }
 
 function drawCourseHint(){
@@ -1372,8 +1404,8 @@ function drawGame(){
     const width = 516, left = cx - width / 2, inset = 25, gap = 14;
     const contentWidth = width - inset * 2, secondaryWidth = (contentWidth - gap) / 2;
     divePanel(left, 58, width, 365, c.id, 158);
-    heading('일시정지', left + 32, 108, 41, 'left');
-    txt(`${c.name} · ${Math.floor(prog * 100)}%`, left + 34, 145, 17, '#c6e1dc', 'left', 700);
+    heading('일시정지', left + 48, 108, 41, 'left');
+    txt(`${c.name} · ${Math.floor(prog * 100)}%`, left + 50, 145, 17, '#c6e1dc', 'left', 700);
     drawSub(left + width - 101, 116, false, 3.65, undefined, 0);
     const actionHeight = Math.max(54, 44 / S);
     button(left + inset, 169, contentWidth, actionHeight, '▶  계속하기', () => setPause(false),
