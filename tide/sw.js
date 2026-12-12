@@ -1,4 +1,4 @@
-const CACHE = 'tide-runner-renewal-8';
+const CACHE = 'tide-runner-renewal-9';
 const SCOPE = self.registration.scope;
 const HOME = new URL('./', SCOPE).href;
 const PRECACHE = [
@@ -10,7 +10,8 @@ const PRECACHE = [
   './art/basalt-drop.webp', './art/lightless-trench.webp', './art/abyssal-edge.webp',
   './art/reef-spike.webp', './art/reef-cutter.webp', './art/reef-mine.webp',
   './art/manta-ivory.webp', './art/manta-reef.webp', './art/manta-abyss.webp',
-  './art/foreground-kelp.webp', './art/foreground-reef.webp', './art/foreground-abyss.webp'
+  './art/foreground-kelp.webp', './art/foreground-reef.webp', './art/foreground-abyss.webp',
+  './fonts/tide-text.woff', './fonts/tide-text-bold.woff', './fonts/tide-heading.woff'
 ].map(path => new URL(path, SCOPE).href);
 const ASSETS = new Set(PRECACHE);
 
