@@ -413,6 +413,21 @@ const stageArt = ['kelp', 'reef', 'abyss', 'kelp-maze', 'coral-rift', 'current-g
 const hazardArt = ['reef-spike', 'reef-cutter', 'reef-mine'].map(loadArt);
 const mantaArt = Object.fromEntries(['ivory', 'reef', 'abyss'].map(id => [id, loadArt('manta-' + id)]));
 const limestone = loadArt('limestone');
+const foregroundArt = ['foreground-kelp', 'foreground-reef', 'foreground-abyss'].map(loadArt);
+const beamArt = document.createElement('canvas');
+beamArt.width = 144; beamArt.height = 72;
+{
+  const beam = beamArt.getContext('2d');
+  const light = beam.createLinearGradient(0, 0, 144, 0);
+  light.addColorStop(0, 'rgba(255,228,163,.36)');
+  light.addColorStop(.62, 'rgba(255,228,163,.09)');
+  light.addColorStop(1, 'rgba(255,228,163,0)');
+  beam.fillStyle = light;
+  beam.beginPath(); beam.moveTo(0, 33);
+  beam.quadraticCurveTo(62, 18, 144, 0);
+  beam.lineTo(144, 72); beam.quadraticCurveTo(62, 54, 0, 39);
+  beam.closePath(); beam.fill();
+}
 let rockPattern;
 const wallTint = ['rgba(15,47,35,.52)', 'rgba(28,41,52,.58)', 'rgba(24,22,51,.66)'];
 const water = ['#0c4047', '#112f45', '#171d39'];
@@ -449,9 +464,9 @@ function drawBackdrop(camX, stage, habitat = stage){
   ctx.fillStyle = haze;
   ctx.fillRect(-20, -oy - 20, W + 40, h);
 
-  for (let layer = 0; layer < 2; layer++){
-    const base = H * (.76 + layer * .13);
-    const shift = camX * (.15 + layer * .16);
+  {
+    const base = H * .76;
+    const shift = camX * .15;
     ctx.beginPath();
     ctx.moveTo(-20, H + oy + 30);
     for (let x = -20; x < W + 44; x += 24){
@@ -460,8 +475,24 @@ function drawBackdrop(camX, stage, habitat = stage){
     }
     ctx.lineTo(W + 44, H + oy + 30);
     ctx.closePath();
-    ctx.fillStyle = layer ? 'rgba(2,26,33,.58)' : 'rgba(19,58,64,.36)';
+    ctx.fillStyle = 'rgba(19,58,64,.32)';
     ctx.fill();
+  }
+  const foreground = foregroundArt[stage];
+  if (foreground.naturalWidth){
+    const tile = 630, height = Math.min(295, tile * foreground.naturalHeight / foreground.naturalWidth);
+    const shift = camX * .44;
+    const firstTile = Math.floor(shift / tile);
+    ctx.save(); ctx.globalAlpha = .72;
+    for (let i = firstTile; i * tile - shift < W + 1; i++){
+      const x = i * tile - shift;
+      ctx.save();
+      ctx.translate(x + (i % 2 ? tile : 0), H + 18 - height);
+      ctx.scale(i % 2 ? -1 : 1, 1);
+      ctx.drawImage(foreground, 0, 0, tile + 1, height);
+      ctx.restore();
+    }
+    ctx.restore();
   }
   ctx.fillStyle = 'rgba(185,234,223,.46)';
   for (const p of plankton){
@@ -607,10 +638,7 @@ function drawWorld(L, camX, o){
       }
       ctx.strokeStyle = '#fac3aa'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke();
     }
-    for (const h of o.hints || []){
-      const hx = h.x - camX; if (hx < -300 || hx > W + 300) continue;
-      txt(h.t, hx, H / 2 - 84, 21, 'rgba(255,255,255,.88)', 'center', 800, '#000');
-    }
+
   }
   for (const c of o.cps || []){
     const cx = c.x - camX; if (cx < -20 || cx > W + 20) continue;
@@ -645,6 +673,12 @@ function drawWorld(L, camX, o){
   }
   if (o.showPlayer){
     const size = 1 - .4 * (o.mini || 0);
+    if (o.hazards){
+      ctx.save(); ctx.translate(px, o.py);
+      ctx.rotate(o.hold ? -Math.PI / 4 : Math.PI / 4);
+      ctx.drawImage(beamArt, 10 * size, -29 * size, 124 * size, 58 * size);
+      ctx.restore();
+    }
     if (o.shieldTime > 0){
       const radius = (23 + Math.sin(T * 7) * 2) * size;
       ctx.save();
@@ -654,6 +688,12 @@ function drawWorld(L, camX, o){
       ctx.strokeStyle = '#b2f6eb'; ctx.lineWidth = 2; ctx.stroke();
       ctx.beginPath(); ctx.arc(px, o.py, radius + 4, T * 2, T * 2 + 1.3);
       ctx.strokeStyle = '#68d5cb'; ctx.lineWidth = 2.5; ctx.stroke();
+      if (!reducedMotion.matches && o.shieldTime > SHIELD_SECONDS - .38){
+        const age = (SHIELD_SECONDS - o.shieldTime) / .38;
+        ctx.globalAlpha = .65 * (1 - age);
+        ctx.beginPath(); ctx.arc(px, o.py, radius + 36 * age, 0, 2 * Math.PI);
+        ctx.strokeStyle = '#d5fff3'; ctx.lineWidth = 2.5; ctx.stroke();
+      }
       ctx.restore();
     }
     drawSub(px, o.py, o.hold, size);
@@ -927,7 +967,10 @@ function placeStart(){
   }
   const c = G.collisionRetry ? G.retryPoint : G.practice ? G.cps.at(-1) : null;
   if (c){ G.wx = c.x; G.wy = c.y; } else { G.wx = 0; G.wy = H / 2; G.nextCp = 2500; }
-  if (G.collisionRetry) G.retryPoint ??= {x:G.wx, y:G.wy};
+  if (G.collisionRetry){
+    G.retryPoint ??= {x:G.wx, y:G.wy};
+    G.retryFallback = G.retryPoint;
+  }
   G.shieldTime = 0; G.usedShields.clear();
   G.hold = G.down; G.trail = []; G.parts = []; G.newBest = false;
 }
@@ -936,15 +979,12 @@ function startRun(){ sfx.start(); G.mode = 'play'; beatReset(); }
 function die(){
   if (G.mode !== 'play') return;
   const pct = Math.min(99.9, G.wx / G.L.LEN * 100); G.lastPct = pct;
-  G.mode = 'dead'; G.deadT = G.practice || G.collisionRetry ? 0.5 : 0.8; G.flash = 0.55; G.shake = save.shake ? 0.25 : 0;
+  G.mode = 'dead'; G.deadT = G.practice || G.collisionRetry ? 0.5 : 0.8; G.flash = 0.55; G.shake = save.shake && !reducedMotion.matches ? 0.25 : 0;
   if (!G.expedition){
     if (G.collisionRetry){
       // The last trail point is the impact itself. Reuse an earlier collision-free step.
       const target = G.wx - Math.min(300, G.L.speedAt(G.wx) * .3);
-      const trail = G.trail;
-      for (let i = trail.length - 2; i >= 0; i--){
-        if (trail[i].x <= target){ G.retryPoint = trail[i]; break; }
-      }
+      G.retryPoint = safeTrailPoint(target) ?? G.retryFallback;
     }
     const arr = G.collisionRetry ? save.retryBest : G.practice ? save.pbest : save.best;
     if (pct > arr[G.lv] + 0.5 && pct > 1){ if (!G.practice && !G.collisionRetry) G.newBest = true; arr[G.lv] = pct; }
@@ -969,8 +1009,19 @@ function win(){
   G.conf = []; for (let i = 0; i < 90; i++) G.conf.push({x:Math.random() * W, y:-20 - Math.random() * 300, vx:(Math.random() - .5) * 60, vy:80 + Math.random() * 160, r:Math.random() * 6, vr:(Math.random() - .5) * 8, c:`hsl(${Math.random() * 360},90%,65%)`});
   sfx.win(); haptic(60);
 }
-function placeCp(){ if (G.practice && G.mode === 'play'){ G.cps.push({x:G.wx, y:G.wy}); sfx.cp(); } }
-function removeCp(){ if (G.practice && G.cps.length){ G.cps.pop(); sfx.click(); } }
+function safeTrailPoint(target){
+  for (let i = G.trail.length - 1; i >= 0; i--){
+    const point = G.trail[i];
+    if (point.x <= target && point.safe) return point;
+  }
+  return null;
+}
+function placeCp(){
+  if (scene !== 'game' || !G.practice || G.mode !== 'play' || G.paused) return;
+  const point = safeTrailPoint(G.wx);
+  if (point){ G.cps.push(point); sfx.cp(); }
+}
+function removeCp(){ if (scene === 'game' && G.practice && !G.paused && G.cps.length){ G.cps.pop(); sfx.click(); } }
 function setPause(p){ if (scene !== 'game' || (p && G.mode !== 'play')) return; if (p !== G.paused){ G.paused = p; sfx.pause(); if (!p) G.hold = G.down; } }
 function physStep(dt){
   for (const p of G.parts){ p.x += p.vx * dt; p.y += p.vy * dt; if (!p.kind) p.vy += 500 * dt; p.life -= dt; }
@@ -982,7 +1033,8 @@ function physStep(dt){
   G.runT += dt;
   G.wx += v * dt; G.wy += (G.hold ? -1 : 1) * v * dt;
   if (G.expedition && !G.expedition.chase) G.wy += waterCurrent(previousX) * dt;
-  G.trail.push({x:G.wx, y:G.wy}); while (G.trail.length && G.trail[0].x < G.wx - 320) G.trail.shift();
+  const trailPoint = {x:G.wx, y:G.wy};
+  G.trail.push(trailPoint); while (G.trail.length && G.trail[0].x < G.wx - 320) G.trail.shift();
   G.bubT -= dt; if (G.bubT <= 0){ G.bubT = 0.06; G.parts.push({kind:'b', x:G.wx - 10, y:G.wy + (Math.random() - .5) * 8, vx:-40 - Math.random() * 30, vy:-15 - Math.random() * 40, life:0.6, s:1.5 + Math.random() * 2}); }
   const hb = 5 - 2 * L.zoneF(L.c.mini, G.wx, 150);
   if (G.wy - hb < L.ceilAt(G.wx) || G.wy + hb > L.floorAt(G.wx)){ die(); return; }
@@ -993,10 +1045,20 @@ function physStep(dt){
     G.shieldTime = SHIELD_SECONDS;
     sfx.cp();
   }
-  if (!G.shieldTime && (L.hitSpike(G.wx, G.wy) || L.hitSaw(G.wx, G.wy, hb) || L.hitCoral(G.wx, G.wy, hb) || L.hitMine(G.wx, G.wy, hb))){ die(); return; }
+  const checkSafety = G.practice || G.collisionRetry;
+  const obstacleHit = (!G.shieldTime || checkSafety) &&
+    (L.hitSpike(G.wx, G.wy) || L.hitSaw(G.wx, G.wy, hb) || L.hitCoral(G.wx, G.wy, hb) || L.hitMine(G.wx, G.wy, hb));
+  if (!G.shieldTime && obstacleHit){ die(); return; }
+  if (checkSafety && !obstacleHit){
+    trailPoint.safe = true;
+    if (G.collisionRetry) G.retryFallback = trailPoint;
+  }
   if (G.practice && G.auto && G.wx >= G.nextCp){
-    if (!G.cps.length || G.cps[G.cps.length - 1].x < G.wx - 300) G.cps.push({x:G.wx - 150, y:L.cAt(G.wx - 150)});
-    G.nextCp = G.wx + 2500;
+    const point = safeTrailPoint(G.wx - 150);
+    if (point && (!G.cps.length || G.cps.at(-1).x < G.wx - 300)){
+      G.cps.push(point);
+      G.nextCp = G.wx + 2500;
+    }
   }
   if (G.expedition) stepExpedition(previousX, dt);
   if (G.mode === 'play' && G.wx >= L.LEN) win();
@@ -1137,21 +1199,40 @@ function hudBar(L){
   ctx.fillStyle = '#9dffb0'; for (const c of G.cps){ const mx = bx + bw * c.x / L.LEN; ctx.beginPath(); ctx.moveTo(mx, 14); ctx.lineTo(mx + 5, 24); ctx.lineTo(mx, 34); ctx.lineTo(mx - 5, 24); ctx.closePath(); ctx.fill(); }
   txt(Math.floor(prog * 100) + '%', W / 2, 50, 20, '#fff', 'center', 800, '#000');
 }
+function drawCourseHint(){
+  let hint, nearest = Infinity;
+  for (const candidate of G.L.hints){
+    const delta = candidate.x - G.wx;
+    const distance = Math.abs(delta - 95);
+    if (delta < -140 || delta > 355 || distance >= nearest) continue;
+    nearest = distance;
+    hint = candidate;
+  }
+  if (!hint) return;
+  const cx = W / 2, y = G.practice || G.expedition ? H - 120 : H - 52;
+  const size = Math.min(25, 15 / S);
+  ctx.font = `800 ${size}px ${FONT}`;
+  const width = Math.min(W - 36, ctx.measureText(hint.t).width + 32);
+  rr(cx - width / 2, y - 22, width, 44, 12);
+  ctx.fillStyle = 'rgba(5,23,30,.86)'; ctx.fill();
+  txt(hint.t, cx, y, size, '#f4eee0', 'center', 800);
+}
 function drawGame(){
   const L = G.L, c = L.c, cx = W / 2, px = W * 0.28, camX = G.wx - px, prog = clamp(G.wx / L.LEN, 0, 1), pul = pulse();
   ctx.save();
   if (G.shake > 0){ const m = 14 * G.shake / 0.25; ctx.translate((Math.random() - .5) * m, (Math.random() - .5) * m); }
-  drawWorld(L, camX, {expedition:G.expedition, hue:c.hue + prog * 14, pul, hazards:true, hints:L.hints, cps:G.practice ? G.cps : null, trail:G.trail, parts:G.parts, px, py:G.wy, hold:G.hold, showPlayer:G.mode === 'play', shieldTime:G.shieldTime, mini:L.zoneF(c.mini, G.wx, 150)});
+  drawWorld(L, camX, {expedition:G.expedition, hue:c.hue + prog * 14, pul, hazards:true, cps:G.practice ? G.cps : null, trail:G.trail, parts:G.parts, px, py:G.wy, hold:G.hold, showPlayer:G.mode === 'play', shieldTime:G.shieldTime, mini:L.zoneF(c.mini, G.wx, 150)});
   ctx.restore();
   vignette();
-  if (G.flash > 0){ ctx.fillStyle = `rgba(255,60,80,${G.flash})`; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40); }
+  if (G.flash > 0){ ctx.fillStyle = `rgba(255,60,80,${G.flash * (reducedMotion.matches ? .32 : .7)})`; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40); }
   // HUD
   if (G.mode !== 'ready' && G.mode !== 'win') hudBar(L);
-  if (G.mode === 'play' || G.mode === 'dead'){
+  if (!G.paused && (G.mode === 'play' || G.mode === 'dead')){
     const pauseSize = Math.max(44, 44 / S);
     button(14, 14, pauseSize, pauseSize, '❚❚', () => setPause(true), {ghost:true, size:15, r:9});
     rr(W - 128, 12, 114, 46, 14); ctx.fillStyle = 'rgba(0,10,25,.45)'; ctx.fill(); ctx.strokeStyle = 'rgba(160,230,255,.25)'; ctx.lineWidth = 1; ctx.stroke();
-    txt(`시도 ${G.attempts}`, W - 71, 28, 15, '#fff', 'center', 800); txt(`${c.name}`, W - 71, 46, 13, `hsl(${c.hue},100%,80%)`, 'center', 700);
+    txt(`시도 ${G.attempts}`, W - 71, 28, 15, '#fff', 'center', 800);
+    txt(c.name, W - 71, 46, c.name.length > 8 ? 11 : 13, `hsl(${c.hue},66%,86%)`, 'center', 700);
     if (G.collisionRetry) txt('충돌 재시작', 16, 94, 15, '#ffe2a6', 'left', 700, '#000');
     if (G.practice){
       txt(`연습 · 체크포인트 ${G.cps.length}개`, 16, 78, 14, '#9dffb0', 'left', 700);
@@ -1162,7 +1243,10 @@ function drawGame(){
   if (G.mode === 'play' && G.shieldTime > 0){
     txt(`보호막 ${G.shieldTime.toFixed(1)}초 · 벽 주의`, 16, 118, 19, '#b2f6eb', 'left', 800, '#000');
   }
-  if (G.mode === 'play' && !G.paused && G.expedition) drawDiveHud();
+  if (G.mode === 'play' && !G.paused){
+    drawCourseHint();
+    if (G.expedition) drawDiveHud();
+  }
   if (G.mode === 'play' && !G.paused){ txt(G.hold ? '▲' : '▼', 36, H - 28, 22, G.hold ? '#7ff3ff' : '#ffb3bd', 'center', 800); }
   if (G.mode === 'dead' && G.expedition?.chase && G.expedition.distance <= 28){
     txt('포식자에게 따라잡혔어요', cx, H / 2 - 64, 28, '#ffb28b', 'center', 900, '#000');
@@ -1192,16 +1276,19 @@ function drawGame(){
   }
   if (G.paused){
     ctx.fillStyle = 'rgba(2,21,34,.78)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
-    panel(cx - 180, 66, 360, 330, c.hue);
-    txt('일시정지', cx, 120, 40, '#fff', 'center', 900, '#3cf');
-    button(cx - 130, 180, 260, 54, '계속하기', () => setPause(false), {hue:190, size:22});
-    button(cx - 130, 248, 260, 46, '처음부터 다시', () => { G.paused = false; G.cps = []; G.retryPoint = null; G.attempts = 1; respawn(); }, {ghost:true, size:18});
-    button(cx - 130, 306, 260, 46, G.expedition ? '탐험 선택' : '스테이지 선택', () => go(() => { G.paused = false; scene = G.expedition ? 'expeditions' : 'levels'; }), {ghost:true, size:18});
+    panel(cx - 215, 66, 430, 353, c.hue);
+    txt('일시정지', cx, 120, 40, '#f4eee0', 'center', 900);
+    const actionHeight = Math.max(54, 44 / S);
+    button(cx - 190, 167, 380, actionHeight, '계속하기', () => setPause(false), {size:22});
+    button(cx - 190, 278, 183, actionHeight, '처음부터 다시', () => {
+      G.paused = false; G.cps = []; G.retryPoint = null; G.attempts = 1; G.runT = 0; respawn();
+    }, {ghost:true, size:18});
+    button(cx + 7, 278, 183, actionHeight, G.expedition ? '탐험 선택' : '스테이지 선택', () => go(() => { G.paused = false; scene = G.expedition ? 'expeditions' : 'levels'; }), {ghost:true, size:18});
   }
   if (G.mode === 'win'){
     const a = clamp(G.winT * 2, 0, 1); ctx.fillStyle = `rgba(2,21,34,${0.72 * a})`; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
     for (const q of G.conf){ ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillStyle = '#e6ab59'; ctx.fillRect(-2, -1, 4, 2); ctx.restore(); }
-    ctx.globalAlpha = a; panel(cx - 230, 38, 460, 452, c.hue);
+    ctx.globalAlpha = a; panel(cx - 230, 38, 460, 472, c.hue);
     txt(G.collisionRetry ? '재시작 모드 클리어' : G.practice ? '연습 클리어' : '탐사 완료', cx, 100, 44, '#f4eee0', 'center', 900);
     if (G.expedition){
       const dive = G.expedition;
@@ -1212,10 +1299,19 @@ function drawGame(){
     txt(`${c.name}  ·  시도 ${G.attempts}회  ·  ${Math.floor(G.runT)}초`, cx, 234, 18, '#e8fbff', 'center', 600);
     if (G.collisionRetry) txt('재시작 모드 최고 기록에 반영되며 별은 지급되지 않아요', cx, 262, 15, '#ffe2a6', 'center', 600);
     if (G.practice) txt('연습 최고 기록에 반영되며 별은 지급되지 않아요', cx, 262, 15, '#9dffb0', 'center', 600);
-    button(cx - 130, 296, 260, 52, '다시 도전', () => go(() => { G.attempts = 1; G.cps = []; G.retryPoint = null; G.runT = 0; placeStart(); G.mode = 'ready'; beatReset(); }), {hue:190, size:20});
-    if (!G.expedition && G.lv < LEVELS.length - 1) button(cx - 130, 360, 260, 46, '다음 스테이지 ▶', () => { openGame(G.lv + 1); }, {hue:150, size:18});
-    button(cx - 130, !G.expedition && G.lv < LEVELS.length - 1 ? 416 : 360, 260, 44, G.expedition ? '탐험 선택' : '스테이지 선택', () => go(() => { scene = G.expedition ? 'expeditions' : 'levels'; }), {ghost:true, size:17});
-    if (G.expedition) button(cx - 130, 416, 260, 44, '해양 생물 도감', () => go(() => { scene = 'codex'; }), {ghost:true, size:17});
+    const actionHeight = Math.max(48, 44 / S);
+    const hasNext = !G.expedition && G.lv < LEVELS.length - 1;
+    const replay = () => go(() => {
+      G.attempts = 1; G.cps = []; G.retryPoint = null; G.runT = 0;
+      placeStart(); G.mode = 'ready'; beatReset();
+    });
+    const back = () => go(() => { scene = G.expedition ? 'expeditions' : 'levels'; });
+    button(cx - 190, 282, 380, actionHeight, hasNext ? '다음 스테이지 ▶' : '다시 도전',
+      hasNext ? () => openGame(G.lv + 1) : replay, {size:21});
+    if (hasNext) button(cx - 190, 391, 183, actionHeight, '다시 도전', replay, {ghost:true, size:18});
+    else if (G.expedition) button(cx - 190, 391, 183, actionHeight, '해양 생물 도감', () => go(() => { scene = 'codex'; }), {ghost:true, size:17});
+    button(hasNext || G.expedition ? cx + 7 : cx - 190, 391, hasNext || G.expedition ? 183 : 380,
+      actionHeight, G.expedition ? '탐험 선택' : '스테이지 선택', back, {ghost:true, size:18});
     ctx.globalAlpha = 1;
   }
 }
@@ -1288,7 +1384,7 @@ addEventListener('keydown', e => {
   }
   if (e.repeat || (onControl && e.code === 'Enter')) return;
   if (e.code === 'Escape' || e.code === 'KeyP'){
-    if (scene === 'game'){ if (G.mode === 'ready') go(() => { scene = G.expedition ? 'expeditions' : 'levels'; }); else setPause(!G.paused); }
+    if (scene === 'game'){ if (e.code === 'Escape' && (G.mode === 'ready' || G.mode === 'win')) go(() => { scene = G.expedition ? 'expeditions' : 'levels'; }); else setPause(!G.paused); }
     else if (scene !== 'menu') go(() => { scene = 'menu'; });
   }
   if (e.code === 'KeyE') sonar();
