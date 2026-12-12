@@ -67,7 +67,7 @@ const LEVEL_PAGE_SIZE = 3;
 let levelPage = 0;
 const artIndex = level => level.art ?? level.id;
 const emptyStageRecords = () => Array(LEVELS.length).fill(0);
-for (const [key, max] of [['best',100], ['pbest',100], ['clears',Infinity], ['stars',3]]){
+for (const [key, max] of [['best',100], ['pbest',100], ['retryBest',100], ['clears',Infinity], ['stars',3]]){
   const previous = Array.isArray(save[key]) ? save[key] : [];
   save[key] = LEVELS.map((_, i) => Number.isFinite(previous[i]) ? clamp(key === 'stars' || key === 'clears' ? Math.floor(previous[i]) : previous[i], 0, max) : 0);
 }
@@ -201,7 +201,7 @@ function buildLevel(c){
 
 /* ============ 전역 상태 ============ */
 let scene = 'menu';           // menu | levels | settings | help | game
-let T = 0, wantPractice = false, resetArm = 0, muted = false;
+let T = 0, wantPractice = false, wantCollisionRetry = false, resetArm = 0, muted = false;
 const canVib = typeof navigator.vibrate === 'function';
 const G = {L:null, lv:0, practice:false, mode:'ready', paused:false, wx:0, wy:H/2, hold:false, down:false, attempts:1, deadT:0, flash:0, shake:0,
            trail:[], parts:[], conf:[], cps:[], auto:true, nextCp:2500, runT:0, lastPct:0, newBest:false, stars:0, winT:0, bubT:0, dieT:0};
@@ -691,7 +691,7 @@ function openExpedition(chase){
     G.expedition = newDive(chase);
     G.L = expeditionLevel(G.expedition);
     G.lv = G.L.c.id;
-    G.practice = false; G.paused = false; G.attempts = 1; G.runT = 0; G.cps = [];
+    G.practice = false; G.collisionRetry = false; G.retryPoint = null; G.paused = false; G.attempts = 1; G.runT = 0; G.cps = [];
     G.down = false; G.flash = 0; G.shake = 0;
     placeStart(); G.mode = 'ready'; scene = 'game'; beatReset();
   });
@@ -859,7 +859,7 @@ function openGame(lv){
   go(() => {
     G.expedition = null;
     levelPage = Math.floor(lv / LEVEL_PAGE_SIZE);
-    G.lv = lv; G.L = getLevel(lv); G.practice = wantPractice; G.attempts = 1; G.cps = []; G.runT = 0; G.paused = false;
+    G.lv = lv; G.L = getLevel(lv); G.practice = wantPractice; G.collisionRetry = wantCollisionRetry; G.retryPoint = null; G.attempts = 1; G.cps = []; G.runT = 0; G.paused = false;
     placeStart(); G.mode = 'ready'; scene = 'game'; beatReset();
   });
 }
@@ -869,8 +869,9 @@ function placeStart(){
     G.L = expeditionLevel(G.expedition);
     G.runT = 0;
   }
-  const c = G.practice && G.cps.length ? G.cps[G.cps.length - 1] : null;
+  const c = G.collisionRetry ? G.retryPoint : G.practice ? G.cps.at(-1) : null;
   if (c){ G.wx = c.x; G.wy = c.y; } else { G.wx = 0; G.wy = H / 2; G.nextCp = 2500; }
+  if (G.collisionRetry) G.retryPoint ??= {x:G.wx, y:G.wy};
   G.hold = G.down; G.trail = []; G.parts = []; G.newBest = false;
 }
 function respawn(){ placeStart(); G.mode = 'play'; beatReset(); }
@@ -878,10 +879,18 @@ function startRun(){ sfx.start(); G.mode = 'play'; beatReset(); }
 function die(){
   if (G.mode !== 'play') return;
   const pct = Math.min(99.9, G.wx / G.L.LEN * 100); G.lastPct = pct;
-  G.mode = 'dead'; G.deadT = G.practice ? 0.5 : 0.8; G.flash = 0.55; G.shake = save.shake ? 0.25 : 0;
+  G.mode = 'dead'; G.deadT = G.practice || G.collisionRetry ? 0.5 : 0.8; G.flash = 0.55; G.shake = save.shake ? 0.25 : 0;
   if (!G.expedition){
-    const arr = G.practice ? save.pbest : save.best;
-    if (pct > arr[G.lv] + 0.5 && pct > 1){ if (!G.practice) G.newBest = true; arr[G.lv] = pct; }
+    if (G.collisionRetry){
+      // The last trail point is the impact itself. Reuse an earlier collision-free step.
+      const target = G.wx - Math.min(300, G.L.speedAt(G.wx) * .3);
+      const trail = G.trail;
+      for (let i = trail.length - 2; i >= 0; i--){
+        if (trail[i].x <= target){ G.retryPoint = trail[i]; break; }
+      }
+    }
+    const arr = G.collisionRetry ? save.retryBest : G.practice ? save.pbest : save.best;
+    if (pct > arr[G.lv] + 0.5 && pct > 1){ if (!G.practice && !G.collisionRetry) G.newBest = true; arr[G.lv] = pct; }
     save.deaths++; persist();
   }
   for (let i = 0; i < 44; i++){ const a = Math.random() * 6.283, v = 80 + Math.random() * 380; G.parts.push({x:G.wx, y:G.wy, vx:Math.cos(a) * v, vy:Math.sin(a) * v, life:0.6 + Math.random() * 0.6, s:2 + Math.random() * 4}); }
@@ -889,7 +898,7 @@ function die(){
 }
 function win(){
   G.mode = 'win'; G.winT = 0;
-  G.stars = G.practice ? 0 : (G.attempts <= 3 ? 3 : G.attempts <= 12 ? 2 : 1);
+  G.stars = G.practice || G.collisionRetry ? 0 : (G.attempts <= 3 ? 3 : G.attempts <= 12 ? 2 : 1);
   if (G.expedition){
     if (G.expedition.chase){ journal.escapes++; discover('shadow'); }
     else {
@@ -897,7 +906,8 @@ function win(){
       if (G.expedition.route === 'secret') journal.hidden++;
     }
     saveJournal();
-  } else if (!G.practice){ save.best[G.lv] = 100; save.clears[G.lv]++; save.stars[G.lv] = Math.max(save.stars[G.lv], G.stars); persist(); }
+  } else if (G.collisionRetry){ save.retryBest[G.lv] = 100; persist(); }
+  else if (!G.practice){ save.best[G.lv] = 100; save.clears[G.lv]++; save.stars[G.lv] = Math.max(save.stars[G.lv], G.stars); persist(); }
   else { save.pbest[G.lv] = 100; persist(); }
   G.conf = []; for (let i = 0; i < 90; i++) G.conf.push({x:Math.random() * W, y:-20 - Math.random() * 300, vx:(Math.random() - .5) * 60, vy:80 + Math.random() * 160, r:Math.random() * 6, vr:(Math.random() - .5) * 8, c:`hsl(${Math.random() * 360},90%,65%)`});
   sfx.win(); haptic(60);
@@ -967,7 +977,7 @@ function drawMenu(){
 }
 function drawLevels(){
   const cx = W / 2; drawBackdrop(0, 0); ctx.fillStyle = 'rgba(4,21,27,.56)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
-  txt('스테이지 선택', cx, 48, 34, '#f4eee0', 'center', 800);
+  txt(`스테이지 선택 · 총 ${LEVELS.length}개`, cx, 48, 32, '#f4eee0', 'center', 800);
   const cw = 220, ch = 294, gap = 16, tw = cw * 3 + gap * 2;
   const pageCount = Math.ceil(LEVELS.length / LEVEL_PAGE_SIZE);
   const first = levelPage * LEVEL_PAGE_SIZE;
@@ -991,24 +1001,34 @@ function drawLevels(){
     txt(`${i + 1}. ${lv.name}`, 0, -18, lv.name.length > 6 ? 22 : 27, '#fff', 'center', 900); txt(lv.en, 0, 10, 14, `hsl(${lv.hue},100%,80%)`, 'center', 700);
     txt('●'.repeat(lv.diff) + '○'.repeat(5 - lv.diff), 0, 38, 18, '#ffe27a');
     txt(['쉬움', '보통', '어려움', '매우 어려움', '극한'][lv.diff - 1], 0, 62, 15, 'rgba(255,255,255,.75)', 'center', 600);
-    const best = wantPractice ? save.pbest[i] : save.best[i];
+    const best = wantCollisionRetry ? save.retryBest[i] : wantPractice ? save.pbest[i] : save.best[i];
     rr(-80, 84, 160, 10, 5); ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fill();
-    rr(-80, 84, Math.max(8, 160 * best / 100), 10, 5); ctx.fillStyle = wantPractice ? '#9dffb0' : '#7ff3ff'; ctx.fill();
-    txt(`${wantPractice ? '연습 ' : ''}최고 ${Math.floor(best)}%`, 0, 110, 15, '#fff', 'center', 700);
+    rr(-80, 84, Math.max(8, 160 * best / 100), 10, 5); ctx.fillStyle = wantPractice || wantCollisionRetry ? '#9dffb0' : '#7ff3ff'; ctx.fill();
+    txt(`${wantCollisionRetry ? '재시작 ' : wantPractice ? '연습 ' : ''}최고 ${Math.floor(best)}%`, 0, 110, 15, '#fff', 'center', 700);
     txt('★'.repeat(save.stars[i]) + '☆'.repeat(3 - save.stars[i]), 0, 134, 22, '#ffd84a');
     ctx.restore();
   });
   const pageWidth = 100;
   const pageButtonHeight = Math.max(60, 44 / S);
-  const turnPage = amount => {
-    levelPage = (levelPage + amount + pageCount) % pageCount;
-  };
-  button(cx - 339, 390, pageWidth, pageButtonHeight, '이전', () => turnPage(-1), {ghost:true, size:18});
-  button(cx - 229, 390, pageWidth, pageButtonHeight, '다음', () => turnPage(1), {ghost:true, size:18});
-  button(cx - 119, 390, 310, pageButtonHeight, wantPractice ? '연습 모드: 켜짐' : '연습 모드: 꺼짐', () => { wantPractice = !wantPractice; }, {on:wantPractice, size:18});
+  const pageFor = offset => (levelPage + offset + pageCount) % pageCount;
+  const pageRange = page => `${page * LEVEL_PAGE_SIZE + 1}–${Math.min((page + 1) * LEVEL_PAGE_SIZE, LEVELS.length)}번`;
+  for (const [offset, x] of [[-1, cx - 339], [1, cx - 229]]){
+    const target = pageFor(offset);
+    const range = pageRange(target);
+    button(x, 390, pageWidth, pageButtonHeight, range, () => { levelPage = target; },
+      {ghost:true, size:18, label:`${range} 스테이지 보기`});
+  }
+  button(cx - 119, 390, 145, pageButtonHeight, wantPractice ? '연습 모드: 켜짐' : '연습 모드: 꺼짐', () => {
+    wantPractice = !wantPractice;
+    if (wantPractice) wantCollisionRetry = false;
+  }, {on:wantPractice, ghost:!wantPractice, size:17});
+  button(cx + 38, 390, 153, pageButtonHeight, wantCollisionRetry ? '충돌 재시작: 켜짐' : '충돌 재시작: 꺼짐', () => {
+    wantCollisionRetry = !wantCollisionRetry;
+    if (wantCollisionRetry) wantPractice = false;
+  }, {on:wantCollisionRetry, ghost:!wantCollisionRetry, size:16, label:'충돌 지점 재시작'});
   button(cx + 203, 390, 130, pageButtonHeight, '메인', () => go(() => { scene = 'menu'; }), {ghost:true, size:18});
-  txt(`${levelPage + 1} / ${pageCount} 페이지   ·   ★ ${save.stars.reduce((total, stars) => total + stars, 0)} / ${LEVELS.length * 3}   ·   실패 ${save.deaths}회`, cx, 505, 19, '#e4d8b9');
-  txt(wantPractice ? '체크포인트에서 재시작 · 연습 최고 기록은 별도로 저장' : '별: 3번 이하 시도 ★★★ · 12번 이하 ★★ · 그 외 ★', cx, 530, 15, '#f4eee0', 'center', 600);
+  txt(`${pageRange(levelPage)} 표시 중   ·   ★ ${save.stars.reduce((total, stars) => total + stars, 0)} / ${LEVELS.length * 3}   ·   실패 ${save.deaths}회`, cx, 505, 19, '#e4d8b9');
+  txt(wantCollisionRetry ? '충돌 직전의 안전한 위치에서 재시작 · 별 제외' : wantPractice ? '체크포인트에서 재시작 · 연습 최고 기록은 별도로 저장' : '별: 3번 이하 시도 ★★★ · 12번 이하 ★★ · 그 외 ★', cx, 530, 15, '#f4eee0', 'center', 600);
 }
 function drawSettings(){
   const cx = W / 2; drawDemo(); ctx.fillStyle = 'rgba(2,21,34,.65)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
@@ -1026,7 +1046,7 @@ function drawSettings(){
   txt('화면 흔들림', lx, top + row*3, 20, '#fff', 'left');
   button(sx, top + row*3 - 22, 140, 44, save.shake ? '켜짐' : '꺼짐', () => { save.shake = !save.shake; persist(); }, {ghost:!save.shake, on:save.shake, label:'화면 흔들림', size:18});
   button(cx - 250, end - 10, 250, 46, resetArm > 0 ? '한 번 더 누르면 삭제' : '기록 초기화', () => {
-    if (resetArm > 0){ save.best = emptyStageRecords(); save.pbest = emptyStageRecords(); save.clears = emptyStageRecords(); save.stars = emptyStageRecords(); save.deaths = 0; persist(); resetArm = 0; }
+    if (resetArm > 0){ save.best = emptyStageRecords(); save.pbest = emptyStageRecords(); save.retryBest = emptyStageRecords(); save.clears = emptyStageRecords(); save.stars = emptyStageRecords(); save.deaths = 0; persist(); resetArm = 0; }
     else resetArm = 3;
   }, {hue:0, size:16});
   button(cx + 20, end - 10, 230, 46, '← 뒤로', () => go(() => { scene = 'menu'; }), {ghost:true, size:18});
@@ -1066,6 +1086,7 @@ function drawGame(){
     button(14, 14, pauseSize, pauseSize, '❚❚', () => setPause(true), {ghost:true, size:15, r:9});
     rr(W - 128, 12, 114, 46, 14); ctx.fillStyle = 'rgba(0,10,25,.45)'; ctx.fill(); ctx.strokeStyle = 'rgba(160,230,255,.25)'; ctx.lineWidth = 1; ctx.stroke();
     txt(`시도 ${G.attempts}`, W - 71, 28, 15, '#fff', 'center', 800); txt(`${c.name}`, W - 71, 46, 13, `hsl(${c.hue},100%,80%)`, 'center', 700);
+    if (G.collisionRetry) txt('충돌 재시작', 16, 94, 15, '#ffe2a6', 'left', 700, '#000');
     if (G.practice){
       txt(`연습 · 체크포인트 ${G.cps.length}개`, 16, 78, 14, '#9dffb0', 'left', 700);
       button(W - 262, H - 56, 132, 40, '◆ 놓기 (Z)', placeCp, {hue:140, size:14, r:10}); button(W - 122, H - 56, 106, 40, '✕ 삭제 (X)', removeCp, {ghost:true, size:14, r:10});
@@ -1077,7 +1098,8 @@ function drawGame(){
   if (G.mode === 'dead' && G.expedition?.chase && G.expedition.distance <= 28){
     txt('포식자에게 따라잡혔어요', cx, H / 2 - 64, 28, '#ffb28b', 'center', 900, '#000');
   }
-  if (G.mode === 'dead' && !G.practice){ txt(`${Math.floor(G.lastPct)}%`, cx, H / 2 - 20, 64, '#fff', 'center', 900, '#f45'); if (G.newBest) txt('NEW BEST!', cx, H / 2 + 34, 26, '#ffd84a', 'center', 900, '#fa0'); }
+  if (G.mode === 'dead' && G.collisionRetry) txt('충돌 직전으로 돌아가는 중', cx, H / 2 - 20, 30, '#ffe2a6', 'center', 900, '#000');
+  if (G.mode === 'dead' && !G.practice && !G.collisionRetry){ txt(`${Math.floor(G.lastPct)}%`, cx, H / 2 - 20, 64, '#fff', 'center', 900, '#f45'); if (G.newBest) txt('NEW BEST!', cx, H / 2 + 34, 26, '#ffd84a', 'center', 900, '#fa0'); }
   if (G.mode === 'ready'){
     ctx.fillStyle = 'rgba(2,21,34,.72)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
     panel(cx - 250, 26, 500, 340, c.hue);
@@ -1094,6 +1116,7 @@ function drawGame(){
       }
     } else { drawHowTo(cx, 132); legend(cx, 290); }
     if (c.mini.length || c.fast.length) txt('분홍 문 = 미니 · 노란 문 = 고속', cx, 322, 16, '#e8fbff', 'center', 600);
+    if (G.collisionRetry) txt('충돌 재시작 · 안전한 위치로 되돌아가요', cx, 352, 15, '#ffe2a6', 'center', 700);
     if (G.practice) txt('연습 모드 · 자동 체크포인트 · 연습 기록 저장', cx, 352, 15, '#9dffb0', 'center', 700);
     button(cx - 126, 395, 252, 50, '화면을 눌러 시작', () => { startRun(); cv.focus({preventScroll:true}); }, {size:21, ghost:true});
     button(16, H - 60, 120, 44, '← 뒤로', () => go(() => { scene = G.expedition ? 'expeditions' : 'levels'; }), {ghost:true, size:16});
@@ -1103,14 +1126,14 @@ function drawGame(){
     panel(cx - 180, 66, 360, 330, c.hue);
     txt('일시정지', cx, 120, 40, '#fff', 'center', 900, '#3cf');
     button(cx - 130, 180, 260, 54, '계속하기', () => setPause(false), {hue:190, size:22});
-    button(cx - 130, 248, 260, 46, '처음부터 다시', () => { G.paused = false; G.cps = []; G.attempts = 1; respawn(); }, {ghost:true, size:18});
+    button(cx - 130, 248, 260, 46, '처음부터 다시', () => { G.paused = false; G.cps = []; G.retryPoint = null; G.attempts = 1; respawn(); }, {ghost:true, size:18});
     button(cx - 130, 306, 260, 46, G.expedition ? '탐험 선택' : '스테이지 선택', () => go(() => { G.paused = false; scene = G.expedition ? 'expeditions' : 'levels'; }), {ghost:true, size:18});
   }
   if (G.mode === 'win'){
     const a = clamp(G.winT * 2, 0, 1); ctx.fillStyle = `rgba(2,21,34,${0.72 * a})`; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
     for (const q of G.conf){ ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillStyle = '#e6ab59'; ctx.fillRect(-2, -1, 4, 2); ctx.restore(); }
     ctx.globalAlpha = a; panel(cx - 230, 38, 460, 452, c.hue);
-    txt(G.practice ? '연습 클리어' : '탐사 완료', cx, 100, 44, '#f4eee0', 'center', 900);
+    txt(G.collisionRetry ? '재시작 모드 클리어' : G.practice ? '연습 클리어' : '탐사 완료', cx, 100, 44, '#f4eee0', 'center', 900);
     if (G.expedition){
       const dive = G.expedition;
       const result = dive.chase ? `심연 탈출 성공 · 캡슐 ${dive.found.size}/5` : `${dive.route === 'secret' ? '숨은 통로' : '일반 통로'} · 생물 관측 ${dive.found.size}종`;
@@ -1118,8 +1141,9 @@ function drawGame(){
     }
     const sc = G.stars; for (let i = 0; !G.expedition && i < 3; i++){ const on = i < sc && G.winT > 0.3 + i * 0.25; txt(on ? '★' : '☆', cx + (i - 1) * 62, 170, on ? 58 : 50, on ? '#ffd84a' : 'rgba(255,255,255,.35)', 'center', 900, on ? '#fa0' : null); }
     txt(`${c.name}  ·  시도 ${G.attempts}회  ·  ${Math.floor(G.runT)}초`, cx, 234, 18, '#e8fbff', 'center', 600);
+    if (G.collisionRetry) txt('재시작 모드 최고 기록에 반영되며 별은 지급되지 않아요', cx, 262, 15, '#ffe2a6', 'center', 600);
     if (G.practice) txt('연습 최고 기록에 반영되며 별은 지급되지 않아요', cx, 262, 15, '#9dffb0', 'center', 600);
-    button(cx - 130, 296, 260, 52, '다시 도전', () => go(() => { G.attempts = 1; G.cps = []; G.runT = 0; placeStart(); G.mode = 'ready'; beatReset(); }), {hue:190, size:20});
+    button(cx - 130, 296, 260, 52, '다시 도전', () => go(() => { G.attempts = 1; G.cps = []; G.retryPoint = null; G.runT = 0; placeStart(); G.mode = 'ready'; beatReset(); }), {hue:190, size:20});
     if (!G.expedition && G.lv < LEVELS.length - 1) button(cx - 130, 360, 260, 46, '다음 스테이지 ▶', () => { openGame(G.lv + 1); }, {hue:150, size:18});
     button(cx - 130, !G.expedition && G.lv < LEVELS.length - 1 ? 416 : 360, 260, 44, G.expedition ? '탐험 선택' : '스테이지 선택', () => go(() => { scene = G.expedition ? 'expeditions' : 'levels'; }), {ghost:true, size:17});
     if (G.expedition) button(cx - 130, 416, 260, 44, '해양 생물 도감', () => go(() => { scene = 'codex'; }), {ghost:true, size:17});
