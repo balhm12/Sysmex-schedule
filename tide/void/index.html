@@ -187,6 +187,41 @@
         margin: 4px;
       }
     }
+    button {
+      min-height: 44px;
+    }
+    #menu:not(:has(h1)) {
+      background: #020a19bf;
+    }
+    #menu {
+      padding-left: max(5vw, env(safe-area-inset-left));
+      padding-bottom: max(3vh, env(safe-area-inset-bottom));
+    }
+    #hud {
+      padding-left: max(14px, env(safe-area-inset-left));
+    }
+    #actions button {
+      min-width: clamp(60px, 20vw, 150px);
+      font-size: clamp(12px, 3.3vw, 15px);
+    }
+    #actions button:enabled {
+      border-color: #79f4ff;
+    }
+    #actions button:disabled {
+      opacity: 0.85;
+      color: #abc2d8;
+    }
+    @media (max-height: 700px) and (orientation: portrait) {
+      h1 {
+        font-size: min(13vw, 7vh);
+      }
+      footer {
+        margin: 6px;
+      }
+      p {
+        margin: 4px;
+      }
+    }
   </style>
   <script src="three.js"></script>
   <div id="hud" hidden>

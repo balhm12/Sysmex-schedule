@@ -11,7 +11,10 @@ try {
   throw e;
 }
 document.body.prepend(renderer.domElement);
-let width, height;
+let width,
+  height,
+  quality = 1,
+  slowFrames = 0;
 function resize() {
   cam.aspect = innerWidth / innerHeight;
   height = Math.max(14, 19 / cam.aspect);
@@ -20,7 +23,8 @@ function resize() {
   cam.position.z = 16;
   cam.updateProjectionMatrix();
   renderer.setPixelRatio(
-    Math.min(devicePixelRatio, 1.6, 1500 / Math.max(innerWidth, innerHeight)),
+    Math.min(devicePixelRatio, 1.6, 1500 / Math.max(innerWidth, innerHeight)) *
+      quality,
   );
   renderer.setSize(innerWidth, innerHeight);
 }
@@ -85,14 +89,220 @@ const paint = new T.MeshStandardMaterial({ color: gold });
 function trim(...args) {
   part(ship, ...args).material = paint;
 }
+// Shared procedural surfaces and additive engine sprites
+function texture(n, draw) {
+  const c = document.createElement("canvas");
+  c.width = c.height = n;
+  draw(c.getContext("2d"), n);
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  return t;
+}
+const flare = new T.SpriteMaterial({
+  map: texture(128, (c) => {
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    ["#ffffff", "#65ffffbb", "#158bff44", "#005aff00"].forEach((v, i) =>
+      g.addColorStop([0, 0.12, 0.38, 1][i], v),
+    );
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+  }),
+  transparent: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+});
+function glow(parent, x, y, z, size, mat = flare) {
+  const a = new T.Sprite(mat);
+  a.position.set(x, y, z);
+  a.scale.setScalar(size);
+  parent.add(a);
+  return a;
+}
+const plasma = flare.clone();
+plasma.color.set(0xff314b);
+const skin = texture(512, (c) => {
+  c.fillStyle = "#667991";
+  c.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 512; y += 64)
+    for (let x = 0; x < 512; x += 128) {
+      c.fillStyle = ["#fafafa", "#dce4ee", "#f0f5fc"][(x / 128 + y / 64) % 3];
+      c.fillRect(x + 1, y + 1, 127, 63);
+      c.fillStyle = "#8692a4";
+      c.fillRect(x + 9, y + 6, 14, 3);
+    }
+});
+const alloy = new T.MeshStandardMaterial({
+  map: skin,
+  roughness: 0.34,
+  metalness: 0.36,
+  side: T.DoubleSide,
+});
+function plate(points, y, thickness, material) {
+  const shape = new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z)));
+  const geo = new T.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelSegments: 1,
+    bevelSize: 0.014,
+    bevelThickness: 0.014,
+  });
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, y, 0);
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, uv.getX(i) * 0.38 + 0.5, uv.getY(i) * 0.31 + 0.42);
+  const mesh = new T.Mesh(geo, material);
+  ship.add(mesh);
+}
+const graphite = new T.MeshStandardMaterial({
+  color: 0x263750,
+  roughness: 0.4,
+  metalness: 0.45,
+});
+const jets = [];
+plate(
+  [
+    [-0.06, -2.1],
+    [0.06, -2.1],
+    [0.39, -0.38],
+    [0.29, 0.94],
+    [-0.29, 0.94],
+    [-0.39, -0.38],
+  ],
+  -0.09,
+  0.18,
+  alloy,
+);
+const bands = texture(512, (c, n) => {
+  for (let y = 0; y < n; y++) {
+    let v =
+      181 +
+      34 * Math.sin(y * 0.062) +
+      18 * Math.cos(y * 0.31) +
+      12 * Math.sin(y * 1.21) +
+      9 * Math.cos(y * 3);
+    c.fillStyle = "rgb(" + v + "," + v + "," + v + ")";
+    c.fillRect(0, y, n, 1);
+  }
+  const src = c.getImageData(0, 0, n, n),
+    out = c.createImageData(n, n);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const u = (x * Math.PI) / 256;
+      let h = Math.round(
+        y +
+          6 * Math.sin(u * 3 + y * 0.05) +
+          3 * Math.cos(u * 8 + y * 0.12) +
+          1.4 * Math.sin(u * 23 + y * 0.45),
+      );
+      let i = (y * n + x) * 4,
+        b =
+          src.data[((h + n) % n) * n * 4 + x * 4] +
+          8 * Math.sin(x * 27 + y * 19);
+      out.data[i] = out.data[i + 1] = out.data[i + 2] = b;
+      out.data[i + 3] = 255;
+    }
+  c.putImageData(out, 0, 0);
+});
+const worlds = [0x75baff, 0xff985b, 0x68ffdf, 0xc898ff].map(
+  (color) => new T.MeshStandardMaterial({ color, map: bands, roughness: 0.88 }),
+);
+const atmosphere = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+  vertexShader:
+    "varying float edge; void main(){vec4 p=modelViewMatrix*vec4(position,1.);edge=pow(1.-max(0.,dot(normalize(normalMatrix*normal),normalize(-p.xyz))),3.);gl_Position=projectionMatrix*p;}",
+  fragmentShader:
+    "varying float edge;void main(){gl_FragColor=vec4(.34,.75,1.,edge);}",
+});
+const belt = new T.RingGeometry(1.12, 1.65, 96, 1);
+const beltMat = new T.ShaderMaterial({
+  side: T.DoubleSide,
+  transparent: true,
+  depthWrite: false,
+  vertexShader:
+    "varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader:
+    "varying vec2 v;void main(){float r=length(v);float a=(.46+.13*sin(150.*r)+.11*sin(440.*r))*smoothstep(1.12,1.26,r)*(1.-smoothstep(1.52,1.65,r));if(abs(r-1.45)<.012)a*=.05;gl_FragColor=vec4(.85,.83,.77,a);}",
+});
+const debris = new T.IcosahedronGeometry(1, 3);
+const pos = debris.attributes.position;
+for (let i = 0; i < pos.count; i++) {
+  const x = pos.getX(i),
+    y = pos.getY(i),
+    z = pos.getZ(i);
+  const r =
+    0.94 +
+    0.1 * Math.sin(x * 6 + y * 4) * Math.cos(z * 7) +
+    0.05 * Math.sin(y * 30 + x * 20);
+  pos.setXYZ(i, x * r, y * r, z * r);
+}
+debris.computeVertexNormals();
 part(ship, diamond, white, 0, 0, -0.35, 0.42, 0.35, 1.85);
 part(ship, sphere, dark, 0, 0.24, -0.39, 0.245, 0.18, 0.68);
 part(ship, sphere, 0x0287b7, 0, 0.32, -0.4, 0.19, 0.14, 0.54);
 for (let s of [-1, 1]) {
-  let wing = part(ship, diamond, white, 0.76 * s, 0, 0.39, 0.44, 0.1, 1.19);
-  wing.rotation.y = s * 1.02;
-  trim(box, gold, s * 0.88, 0.063, 0.45, 0.09, 0.07, 1.47);
-  ship.children.at(-1).rotation.y = s * 1.02;
+  const side = (pts) => pts.map(([x, z]) => [x * s, z]);
+  plate(
+    side([
+      [0.23, -0.84],
+      [1.56, 0.64],
+      [1.56, 1.07],
+      [0.32, 0.75],
+    ]),
+    -0.05,
+    0.1,
+    graphite,
+  );
+  plate(
+    side([
+      [0.28, -0.76],
+      [1.49, 0.62],
+      [1.49, 0.87],
+      [0.4, 0.55],
+    ]),
+    0.05,
+    0.035,
+    alloy,
+  );
+  plate(
+    side([
+      [0.61, -0.36],
+      [1.46, 0.515],
+      [1.46, 0.63],
+      [0.61, -0.19],
+    ]),
+    0.087,
+    0.01,
+    paint,
+  );
+  plate(
+    side([
+      [0.7, 0.55],
+      [1.32, 0.77],
+      [1.32, 0.83],
+      [0.7, 0.69],
+    ]),
+    0.087,
+    0.01,
+    graphite,
+  );
+  for (let j = 0; j < 4; j++)
+    part(ship, box, dark, s * 0.44, 0.305, 0.08 + j * 0.086, 0.21, 0.03, 0.041);
+  for (let j = 0; j < 3; j++) {
+    const nozzle = part(
+      ship,
+      new T.CylinderGeometry(0.205 - j * 0.017, 0.212 - j * 0.017, 0.113, 16),
+      j === 1 ? 0x74869c : dark,
+      s * 0.44,
+      0,
+      0.84 + j * 0.104,
+      1,
+    );
+    nozzle.rotation.x = Math.PI / 2;
+  }
+  jets.push(glow(ship, s * 0.44, 0, 1.32, 1));
+  glow(ship, s * 1.53, 0.02, 1.3, 0.36);
   part(ship, diamond, dark, s * 1.53, 0.02, 0.86, 0.095, 0.105, 0.52);
   part(ship, sphere, ice, s * 1.53, 0.02, 1.17, 0.05, 0.05, 0.18, true);
   part(ship, sphere, dark, 0.44 * s, 0, 0.22, 0.245, 0.25, 0.97);
@@ -100,8 +310,8 @@ for (let s of [-1, 1]) {
   trim(box, gold, s * 0.52, 0.34, 0.67, 0.072, 0.56, 0.32);
   ship.children.at(-1).rotation.z = -s * 0.4;
   part(ship, ring, ice, 0.44 * s, 0, 1.05, 0.17, 0.17, 0.17, true);
-  part(ship, sphere, ice, 0.44 * s, 0, 1.16, 0.116, 0.116, 0.5, true);
-  part(ship, sphere, 0xffffff, 0.44 * s, 0, 1.29, 0.074, 0.074, 0.47, true);
+  part(ship, sphere, ice, 0.44 * s, 0, 1.16, 0.106, 0.106, 0.28, true);
+  part(ship, sphere, 0xffffff, 0.44 * s, 0, 1.23, 0.074, 0.074, 0.25, true);
 }
 const bubble = part(ship, sphere, ice, 0, 0, 0, 1.85);
 bubble.material = new T.MeshBasicMaterial({
@@ -373,10 +583,16 @@ function finish(win) {
       btn("메인", "home()"),
   );
 }
+function soundSwitch() {
+  save.muted = !save.muted;
+  persist();
+  pauseMenu();
+}
 function pauseMenu() {
   mode = "pause";
   screen(
     "<h2>일시정지</h2>" +
+      btn(save.muted ? "소리 켜기" : "소리 끄기", "soundSwitch()") +
       btn("계속", "resume()", "primary") +
       btn("아이템 · 도감", "guide()") +
       btn("다시 시작", "start(level,infinite)") +
@@ -513,6 +729,7 @@ function enemy(t) {
   let m = o.m;
   m.scale.setScalar(o.r);
   part(m, rock, 0x594068, 0, 0, 0, 0.86, 0.52, 0.64);
+  glow(m, 0, 0, 0.74, 1.6, plasma);
   part(m, sphere, red, 0, 0, 0.53, 0.32, 0.19, 0.2, true);
   for (let s of [-1, 1]) {
     part(m, diamond, 0xb28dc9, 0.69 * s, 0, 0.18, 0.32, 0.29, 1.04).rotation.y =
@@ -540,7 +757,7 @@ function obstacle(planet) {
   let o = spawn(planet ? "planet" : "rock", x, rnd(2.5), -68, r);
   part(
     o.m,
-    planet ? sphere : rock,
+    planet ? sphere : debris,
     planet ? [0x6286cd, 0xdf8052, 0x60b3b7, 0xbb89ce][level % 4] : 0x968896,
     0,
     0,
@@ -548,11 +765,12 @@ function obstacle(planet) {
     r,
   );
   if (planet) {
-    let rim = part(o.m, ring, 0xff9873, 0, 0, 0, r * 1.03, r * 1.03, r, true);
-    rim.scale.z = 0.1;
-    for (let j = 1; j <= 3; j++)
-      part(o.m, ring, 0xb3c9dd, 0, 0, 0, r * (1.2 + j * 0.12)).rotation.x =
-        1.42;
+    o.m.children[0].material = worlds[level % 4];
+    part(o.m, sphere, ice, 0, 0, 0, r * 1.018).material = atmosphere;
+    const disc = new T.Mesh(belt, beltMat);
+    disc.scale.setScalar(r);
+    disc.rotation.x = 1.23;
+    o.m.add(disc);
     o.m.rotation.z = 0.38;
   }
 }
@@ -730,6 +948,7 @@ function update(dt) {
       default:
         q.z += d * speed;
         if (o.kind !== "planet") m.rotation.y += d * 1.5;
+        else m.children[0].rotation.y += d * 0.22;
         if (o.label) {
           let v = q.clone().project(cam);
           o.label.style.left = (1 + v.x) * 50 + "%";
@@ -804,14 +1023,23 @@ function loop(now) {
   let dt = Math.min(0.1, (now - previous) / 1000);
   previous = now;
   clock += dt;
+  if (mode === "play" && quality === 1) {
+    slowFrames = Math.max(0, slowFrames + (dt > 0.037 ? 1 : -1));
+    if (slowFrames > 45) {
+      quality = 0.73;
+      resize();
+    }
+  }
   if (mode === "home") {
     let portrait = innerHeight > innerWidth;
     ship.position.set(
       portrait ? 0 : width * 0.224,
-      (portrait ? height * 0.21 : 0) + Math.sin(clock * 1.3) * 0.24,
+      (portrait ? height * 0.245 : 0) + Math.sin(clock * 1.3) * 0.24,
       0,
     );
-    ship.scale.setScalar(portrait ? 4.4 : Math.min(width * 0.122, 3.1));
+    ship.scale.setScalar(
+      portrait ? Math.min(4.4, height * 0.105) : Math.min(width * 0.122, 3.1),
+    );
     ship.rotation.set(0.46, -0.98 + Math.sin(clock * 0.45) * 0.16, -0.34);
   }
   if (mode === "play") {
@@ -821,6 +1049,7 @@ function loop(now) {
     }
   }
   if (mode === "play" || mode === "home") dust.rotation.y = clock * 0.014;
+  jets.forEach((a) => a.scale.setScalar(1 + 0.09 * Math.sin(clock * 29)));
   renderer.render(scene, cam);
   requestAnimationFrame(loop);
 }
@@ -828,7 +1057,7 @@ requestAnimationFrame(loop);
 
 let audio;
 function tone(freq, end, duration) {
-  if (!audio || audio.state !== "running") return;
+  if (save.muted || !audio || audio.state !== "running") return;
   const osc = audio.createOscillator(),
     gain = audio.createGain(),
     now = audio.currentTime;
