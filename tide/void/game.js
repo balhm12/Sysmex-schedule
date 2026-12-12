@@ -1,0 +1,842 @@
+"use strict";
+const T = THREE,
+  $ = (id) => document.getElementById(id),
+  scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(50, 1, 0.1, 250);
+let renderer;
+try {
+  renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
+} catch (e) {
+  $("menu").textContent = "WebGL을 지원하는 브라우저에서 열어 주세요.";
+  throw e;
+}
+document.body.prepend(renderer.domElement);
+let width, height;
+function resize() {
+  cam.aspect = innerWidth / innerHeight;
+  height = Math.max(14, 19 / cam.aspect);
+  width = height * cam.aspect;
+  cam.fov = (360 / Math.PI) * Math.atan(height / 32);
+  cam.position.z = 16;
+  cam.updateProjectionMatrix();
+  renderer.setPixelRatio(
+    Math.min(devicePixelRatio, 1.6, 1500 / Math.max(innerWidth, innerHeight)),
+  );
+  renderer.setSize(innerWidth, innerHeight);
+}
+onresize = resize;
+resize();
+scene.add(new T.HemisphereLight(0xcfeaff, 0x443766, 2));
+for (let [x, y, z, c] of [
+  [4, 6, 2, 0xffead1],
+  [-5, 2, -6, 0x49caff],
+]) {
+  let light = new T.DirectionalLight(c, 2.3);
+  light.position.set(x, y, z);
+  scene.add(light);
+}
+const stars = new T.BufferGeometry();
+stars.setAttribute(
+  "position",
+  new T.Float32BufferAttribute(
+    Array.from({ length: 5400 }, () => Math.random() * 180 - 90),
+    3,
+  ),
+);
+const dust = new T.Points(
+  stars,
+  new T.PointsMaterial({ color: 0xd4efff, size: 0.095 }),
+);
+scene.add(dust);
+const sphere = new T.SphereGeometry(1, 32, 20),
+  rock = new T.IcosahedronGeometry(1, 0),
+  ring = new T.TorusGeometry(1, 0.045, 7, 48),
+  diamond = new T.OctahedronGeometry(),
+  box = new T.BoxGeometry(),
+  materials = new Map();
+function part(parent, geo, color, x, y, z, w, h = w, d = w, glow = false) {
+  let key = color + "-" + glow;
+  if (!materials.has(key))
+    materials.set(
+      key,
+      glow
+        ? new T.MeshBasicMaterial({ color })
+        : new T.MeshStandardMaterial({
+            color,
+            metalness: 0.38,
+            roughness: 0.42,
+            side: T.DoubleSide,
+          }),
+    );
+  let m = new T.Mesh(geo, materials.get(key));
+  m.position.set(x, y, z);
+  m.scale.set(w, h, d);
+  parent.add(m);
+  return m;
+}
+const ship = new T.Group();
+scene.add(ship);
+const white = 0xdeeaf7,
+  dark = 0x21314a,
+  ice = 0x65ffff,
+  red = 0xff4664,
+  gold = 0xffba46;
+const paint = new T.MeshStandardMaterial({ color: gold });
+function trim(...args) {
+  part(ship, ...args).material = paint;
+}
+part(ship, diamond, white, 0, 0, -0.35, 0.42, 0.35, 1.85);
+part(ship, sphere, dark, 0, 0.24, -0.39, 0.245, 0.18, 0.68);
+part(ship, sphere, 0x0287b7, 0, 0.32, -0.4, 0.19, 0.14, 0.54);
+for (let s of [-1, 1]) {
+  let wing = part(ship, diamond, white, 0.76 * s, 0, 0.39, 0.44, 0.1, 1.19);
+  wing.rotation.y = s * 1.02;
+  trim(box, gold, s * 0.88, 0.063, 0.45, 0.09, 0.07, 1.47);
+  ship.children.at(-1).rotation.y = s * 1.02;
+  part(ship, diamond, dark, s * 1.53, 0.02, 0.86, 0.095, 0.105, 0.52);
+  part(ship, sphere, ice, s * 1.53, 0.02, 1.17, 0.05, 0.05, 0.18, true);
+  part(ship, sphere, dark, 0.44 * s, 0, 0.22, 0.245, 0.25, 0.97);
+  part(ship, sphere, white, 0.44 * s, 0.09, 0.05, 0.22, 0.22, 0.84);
+  trim(box, gold, s * 0.52, 0.34, 0.67, 0.072, 0.56, 0.32);
+  ship.children.at(-1).rotation.z = -s * 0.4;
+  part(ship, ring, ice, 0.44 * s, 0, 1.05, 0.17, 0.17, 0.17, true);
+  part(ship, sphere, ice, 0.44 * s, 0, 1.16, 0.116, 0.116, 0.5, true);
+  part(ship, sphere, 0xffffff, 0.44 * s, 0, 1.29, 0.074, 0.074, 0.47, true);
+}
+const bubble = part(ship, sphere, ice, 0, 0, 0, 1.85);
+bubble.material = new T.MeshBasicMaterial({
+  color: ice,
+  transparent: true,
+  opacity: 0.2,
+  depthWrite: false,
+});
+bubble.visible = false;
+const names =
+  "지구 궤도|달의 뒷면|화성 전선|목성 폭풍|토성의 고리|얼음 행성|붉은 성운|웜홀|블랙홀|외계 문명|별의 잔해|공허의 중심".split(
+    "|",
+  );
+const skies =
+  "lunar-orbit asteroid-belt accretion-disk ringed-giant ringed-giant lunar-orbit event-horizon distortion-tunnel accretion-disk distortion-tunnel asteroid-belt event-horizon".split(
+    " ",
+  );
+const items = ["실드", "삼중탄", "감속", "EMP", "관통", "유령", "수리", "충전"],
+  desc = [
+    "5초간 모든 피해 차단",
+    "8초간 세 방향 사격",
+    "6초간 적과 장애물 감속",
+    "적탄 제거 및 4초간 적 정지",
+    "8초간 장갑과 운석 관통",
+    "6초간 행성·운석·함선 통과",
+    "즉시 체력 +2, 가득 차면 에너지 +30",
+    "즉시 초신성 에너지 +45",
+  ],
+  colors = [
+    ice,
+    gold,
+    0xc098ff,
+    0x75aaff,
+    0xff77b9,
+    0x8dffcb,
+    0x54ff94,
+    0xffe665,
+  ];
+const fleet = ["AERO", "LYNX", "HALO", "ONYX", "VEGA", "NOVA"];
+let save = { best: {}, craft: 0, credits: 0, mods: [0, 0, 0], seen: {} };
+try {
+  Object.assign(save, JSON.parse(localStorage.void3d));
+} catch {}
+function persist() {
+  try {
+    localStorage.void3d = JSON.stringify(save);
+  } catch {}
+}
+let mode = "home",
+  level = 0,
+  infinite = false,
+  objects = [],
+  keys = {},
+  drag,
+  clock = 0,
+  run,
+  hp,
+  energy,
+  score,
+  kills,
+  slots,
+  timers,
+  fire,
+  dodge,
+  grace,
+  notice,
+  until,
+  boss,
+  nextEnemy,
+  nextRock,
+  nextItem,
+  nextPlanet,
+  tx,
+  ty;
+const menu = $("menu"),
+  hud = $("hud"),
+  buttons = [...$("actions").children];
+function screen(html) {
+  menu.hidden = false;
+  hud.hidden = true;
+  menu.innerHTML =
+    "<section><small>V B　 /　 FLIGHT SYSTEM　 01</small>" +
+    html +
+    "</section>";
+  keys = {};
+  drag = null;
+}
+function btn(label, action, cls = "") {
+  return (
+    '<button class="' +
+    cls +
+    '" onclick="' +
+    action +
+    '">' +
+    label +
+    "</button>"
+  );
+}
+function sky(n) {
+  document.body.style.backgroundImage =
+    "linear-gradient(#02061612,#02061655),url(" + skies[n] + ".webp)";
+}
+function home() {
+  mode = "home";
+  cam.position.y = 0;
+  clearField();
+  sky(3);
+  paint.color.set(colors[save.craft]);
+  bubble.visible = false;
+  screen(
+    "<h1>VOID<br><span>BREAKER</span></h1><p>행성을 피하고 외계 함대를 돌파하세요.<br>드래그 · WASD 이동　/　자동 사격</p>" +
+      btn("출격　↗", "start(" + level + ")", "primary") +
+      btn("항로 선택", "routes()") +
+      btn("격납고", "hangar()") +
+      "<br>" +
+      btn("아이템 · 도감", "guide()") +
+      btn("무한 생존", "start(0,true)") +
+      "<footer>만든 사람 손준호　 ·　 " +
+      fleet[save.craft] +
+      "　 /　 " +
+      names[level] +
+      "</footer>",
+  );
+}
+function routes() {
+  screen(
+    '<h2>항로 선택</h2><div class="grid">' +
+      names
+        .map((v, i) =>
+          btn(
+            i +
+              1 +
+              " " +
+              v +
+              "<br>" +
+              (i % 3 === 2 ? " ◆ 보스 " : " ") +
+              (save.best[i] || 0),
+            "start(" + i + ")",
+            i === level ? "on" : "",
+          ),
+        )
+        .join("") +
+      "</div>" +
+      btn("돌아가기", "home()"),
+  );
+}
+function hangar() {
+  paint.color.set(colors[save.craft]);
+  screen(
+    "<h2>격납고　" +
+      save.credits +
+      ' ◈</h2><div class="grid">' +
+      fleet
+        .map((v, i) =>
+          btn(
+            v + " · " + ["균형", "연사", "장갑", "회피", "기동", "충전"][i],
+            "choose(" + i + ")",
+            save.craft === i ? "on" : "",
+          ),
+        )
+        .join("") +
+      "</div><p>격추당 1 ◈　 /　 강화 비용 5 ◈</p>" +
+      ["화력", "장갑", "기동"]
+        .map((v, i) => btn(v + " " + save.mods[i] + "/3", "upgrade(" + i + ")"))
+        .join("") +
+      "<br>" +
+      btn("돌아가기", "home()"),
+  );
+}
+function choose(i) {
+  save.craft = i;
+  persist();
+  hangar();
+}
+function upgrade(i) {
+  if (save.credits >= 5 && save.mods[i] < 3) {
+    save.credits -= 5;
+    save.mods[i]++;
+    persist();
+    hangar();
+  }
+}
+function guide() {
+  screen(
+    "<h2>보급품 · 외계 도감</h2><p>1 · 2 또는 슬롯 터치로 사용　/　가득 차면 즉시 발동<br>" +
+      items
+        .map(
+          (v, i) =>
+            '<b style="color:#' +
+            colors[i].toString(16) +
+            '">' +
+            v +
+            "</b>　" +
+            desc[i],
+        )
+        .join("<br>") +
+      "<br>Space · 두 번 탭　회피　 /　 E　초신성<br>" +
+      ["정찰기 · 직진", "추적자 · 추격", "수호자 · 장갑", "모선 · 탄막"]
+        .map((v, i) => (save.seen[i] ? v : "???"))
+        .join("　") +
+      "</p>" +
+      btn("돌아가기", mode === "pause" ? "pauseMenu()" : "home()"),
+  );
+}
+function clearField() {
+  for (let o of objects) {
+    scene.remove(o.m);
+    o.label?.remove();
+  }
+  objects = [];
+}
+function start(n, endless = false) {
+  if (window.AudioContext) {
+    audio ??= new AudioContext();
+    audio.resume();
+  }
+  tap = -1;
+  clearField();
+  level = n;
+  infinite = endless;
+  sky(n);
+  mode = "play";
+  menu.hidden = true;
+  hud.hidden = false;
+  run = score = kills = fire = dodge = grace = until = tx = ty = 0;
+  energy = 50;
+  slots = [0, null];
+  timers = Array(6).fill(0);
+  hp = maxHP();
+  boss = null;
+  nextEnemy = 1;
+  nextRock = 3;
+  nextPlanet = 6;
+  nextItem = 0.1;
+  ship.position.set(0, 0, 0);
+  ship.rotation.set(0, 0, 0);
+  ship.scale.setScalar(0.84);
+  cam.position.y = 1.55;
+  cam.updateMatrixWorld();
+  keys = {};
+  drag = null;
+  notice = "";
+}
+function maxHP() {
+  return 5 + save.mods[1] + (save.craft === 2 ? 2 : 0);
+}
+function finish(win) {
+  mode = "end";
+  let id = infinite ? "endless" : level;
+  save.best[id] = Math.max(save.best[id] || 0, score);
+  save.credits += kills;
+  persist();
+  screen(
+    "<h2>" +
+      (win ? "항로 돌파" : "비행 종료") +
+      "</h2><p>" +
+      names[level] +
+      "　 /　 " +
+      score +
+      " 점　 ·　 최고 " +
+      save.best[id] +
+      "<br>격추 " +
+      kills +
+      "　 +" +
+      kills +
+      " ◈</p>" +
+      (win && level < 11 ? btn("다음 항로", "start(level+1)", "primary") : "") +
+      btn("재도전", "start(level,infinite)") +
+      btn("메인", "home()"),
+  );
+}
+function pauseMenu() {
+  mode = "pause";
+  screen(
+    "<h2>일시정지</h2>" +
+      btn("계속", "resume()", "primary") +
+      btn("아이템 · 도감", "guide()") +
+      btn("다시 시작", "start(level,infinite)") +
+      btn("메인", "home()"),
+  );
+}
+function resume() {
+  mode = "play";
+  hud.hidden = false;
+  menu.hidden = true;
+}
+$("pause").onclick = pauseMenu;
+onblur = () => {
+  if (mode === "play") pauseMenu();
+};
+let tap = -1;
+renderer.domElement.onpointerdown = (e) => {
+  if (mode !== "play") return;
+  if (clock - tap < 0.27) use(2);
+  tap = clock;
+  drag = [e.pointerId, e.clientX, e.clientY, tx, ty];
+  e.target.setPointerCapture(e.pointerId);
+};
+renderer.domElement.onpointermove = (e) => {
+  if (drag?.[0] === e.pointerId) {
+    tx = drag[3] + ((e.clientX - drag[1]) * width) / innerWidth;
+    ty = drag[4] - ((e.clientY - drag[2]) * height) / innerHeight;
+  }
+};
+renderer.domElement.onlostpointercapture = () => (drag = null);
+onkeydown = (e) => {
+  if (e.repeat) return;
+  if (e.code === "Escape") {
+    if (mode === "play") pauseMenu();
+    else if (mode === "pause") resume();
+    return;
+  }
+  if (mode !== "play") return;
+  keys[e.code] = 1;
+  let i = ["Digit1", "Digit2", "Space", "KeyE", "ShiftLeft"].indexOf(e.code);
+  if (i >= 0) {
+    e.preventDefault();
+    use(i === 4 ? 0 : i);
+  }
+};
+onkeyup = (e) => delete keys[e.code];
+buttons.forEach((b, i) => (b.onclick = () => use(i)));
+function say(msg) {
+  notice = msg;
+  until = run + 1.5;
+}
+function charge(n) {
+  energy = Math.min(100, energy + n * (save.craft === 5 ? 1.5 : 1));
+}
+function activate(i) {
+  tone(300, 960, 0.25);
+  if (i < 6) timers[i] = Math.min(16, timers[i] + [5, 8, 6, 4, 8, 6][i]);
+  if (i === 3) for (let o of objects) if (o.kind === "bolt") o.dead = true;
+  if (i === 6) {
+    if (hp === maxHP()) charge(30);
+    else hp = Math.min(maxHP(), hp + 2);
+  }
+  if (i === 7) charge(45);
+  say(items[i] + " · " + desc[i]);
+}
+function collect(i) {
+  tone(550, 1200, 0.24);
+  let free = slots.indexOf(null);
+  if (i >= 6 || free < 0) activate(i);
+  else {
+    slots[free] = i;
+    say(items[i] + " 보관 · " + (free + 1) + "번");
+  }
+  score += 50;
+}
+function use(i) {
+  if (mode !== "play") return;
+  if (i < 2) {
+    if (slots[i] != null) {
+      activate(slots[i]);
+      slots[i] = null;
+    }
+  } else if (i === 2 && dodge <= 0) {
+    grace = 1;
+    dodge = save.craft === 3 ? 2.6 : 4;
+  } else if (i === 3 && energy >= 100) {
+    energy = 0;
+    burst(ship.position, ice, 17);
+    say("초신성");
+    for (let o of objects)
+      if (o.kind === "bolt" || o.kind === "rock") o.dead = true;
+      else if (o.kind === "enemy") hit(o, 15);
+  }
+}
+function spawn(kind, x, y, z, r, label) {
+  let m = new T.Group();
+  m.position.set(x, y, z);
+  scene.add(m);
+  let o = { kind, m, p: m.position, r, age: 0 };
+  if (label) {
+    o.label = document.createElement("i");
+    o.label.textContent = label;
+    $("labels").append(o.label);
+  }
+  objects.push(o);
+  return o;
+}
+function burst(p, c, size) {
+  let o = spawn("fx", p.x, p.y, p.z, size);
+  part(o.m, ring, c, 0, 0, 0, 1, 1, 1, true);
+  for (let j = 0; j < 7; j++)
+    part(
+      o.m,
+      diamond,
+      c,
+      Math.cos((j * 6.28) / 7) * 0.8,
+      Math.sin((j * 6.28) / 7) * 0.8,
+      Math.random() - 0.5,
+      0.07,
+      0.07,
+      0.07,
+      true,
+    );
+}
+const rnd = (n) => (Math.random() * 2 - 1) * n;
+function enemy(t) {
+  let big = t === 3,
+    o = spawn("enemy", big ? 0 : rnd(6), rnd(3), -61, [1, 1, 1.4, 2.85][t]);
+  o.type = t;
+  o.hp = o.total = big ? 42 + level * 4 : [2, 3, 6][t];
+  o.cool = 1.4;
+  o.base = o.p.x;
+  save.seen[t] = true;
+  let m = o.m;
+  m.scale.setScalar(o.r);
+  part(m, rock, 0x594068, 0, 0, 0, 0.86, 0.52, 0.64);
+  part(m, sphere, red, 0, 0, 0.53, 0.32, 0.19, 0.2, true);
+  for (let s of [-1, 1]) {
+    part(m, diamond, 0xb28dc9, 0.69 * s, 0, 0.18, 0.32, 0.29, 1.04).rotation.y =
+      -s * 0.41;
+    part(m, box, red, s * 0.83, 0, 0.41, 0.075, 0.085, 1, true);
+  }
+  if (t >= 2) part(m, ring, red, 0, 0, 0, 1.1, 1.1, 1.1, true);
+  if (big) boss = o;
+}
+function hit(o, n) {
+  if (o.dead) return;
+  o.hp -= n;
+  if (o.hp <= 0) {
+    tone(320, 55, 0.18);
+    o.dead = true;
+    burst(o.p, gold, o.r * 2);
+    score += o === boss ? 2000 : 150;
+    kills++;
+    charge(12);
+  }
+}
+function obstacle(planet) {
+  let r = planet ? 4.6 : 1.25 + Math.random() * 0.65,
+    x = planet ? (Math.random() < 0.5 ? -3 : 3) : rnd(6);
+  let o = spawn(planet ? "planet" : "rock", x, rnd(2.5), -68, r);
+  part(
+    o.m,
+    planet ? sphere : rock,
+    planet ? [0x6286cd, 0xdf8052, 0x60b3b7, 0xbb89ce][level % 4] : 0x968896,
+    0,
+    0,
+    0,
+    r,
+  );
+  if (planet) {
+    let rim = part(o.m, ring, 0xff9873, 0, 0, 0, r * 1.03, r * 1.03, r, true);
+    rim.scale.z = 0.1;
+    for (let j = 1; j <= 3; j++)
+      part(o.m, ring, 0xb3c9dd, 0, 0, 0, r * (1.2 + j * 0.12)).rotation.x =
+        1.42;
+    o.m.rotation.z = 0.38;
+  }
+}
+function supply() {
+  let i = nextItem < 1 ? 1 : Math.floor(Math.random() * 8),
+    o = spawn("item", nextItem < 1 ? 0 : rnd(5), rnd(1.4), -48, 1.9, items[i]);
+  o.item = i;
+  part(o.m, diamond, colors[i], 0, 0, 0, 0.68, 0.95, 0.68, true);
+  part(o.m, ring, colors[i], 0, 0, 0, 1.1, 1.1, 1.1, true);
+  o.label.style.color = "#" + colors[i].toString(16);
+}
+function shot(o, offset) {
+  let p = o.p,
+    b = spawn("bolt", p.x, p.y, p.z, 0.41),
+    time = Math.max(0.45, -p.z / 16);
+  b.vx = (ship.position.x - p.x) / time + offset;
+  b.vy = (ship.position.y - p.y) / time;
+  part(b.m, sphere, red, 0, 0, 0, 0.29, 0.29, 0.48, true);
+}
+function autoFire() {
+  let p = ship.position,
+    target;
+  for (let o of objects)
+    if (
+      o.kind === "enemy" &&
+      !o.dead &&
+      o.p.z < -1 &&
+      o.p.z > -36 &&
+      (!target || target.p.z < o.p.z)
+    )
+      target = o;
+  for (let a of timers[1] ? [0, -1, 1] : [0]) {
+    let b = spawn("beam", p.x, p.y, -0.9, 0.25);
+    b.target = target;
+    b.side = a;
+    b.pierce = timers[4] > 0;
+    b.hits = new Set();
+    part(b.m, box, b.pierce ? 0xff87d9 : ice, 0, 0, 0, 0.1, 0.1, 1.6, true);
+  }
+}
+function damage(o) {
+  if (o.touched || grace > 0 || timers[0] || (timers[5] && o.kind !== "bolt"))
+    return;
+  tone(170, 38, 0.32);
+  o.touched = true;
+  hp--;
+  grace = 1.35;
+  burst(ship.position, red, 2);
+  say("피격　−1");
+}
+const clamp = (x, n) => Math.max(-n, Math.min(n, x));
+function update(dt) {
+  dust.position.z = (dust.position.z + dt * 8) % 45;
+  run += dt;
+  fire -= dt;
+  grace -= dt;
+  dodge -= dt;
+  timers = timers.map((v) => Math.max(0, v - dt));
+  let slow = timers[2] ? 0.42 : 1,
+    d = dt * slow,
+    lv = infinite ? Math.min(15, Math.floor(run / 12)) : level,
+    speed = 12 + lv * 0.65;
+  let step = dt * (12 + save.mods[2] + (save.craft === 4 ? 3 : 0));
+  tx +=
+    step *
+    ((keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0));
+  ty +=
+    step *
+    ((keys.KeyW || keys.ArrowUp || 0) - (keys.KeyS || keys.ArrowDown || 0));
+  let p = ship.position;
+  if ([3, 7, 8].includes(level) && !timers[5])
+    tx += dt * (level === 8 ? -p.x * 0.47 : Math.sin(run * 2) * 3);
+  tx = clamp(tx, 7);
+  ty = Math.max(
+    -height * 0.5 + 2.4 + (63 * height) / innerHeight,
+    -3.1,
+    Math.min(4.6, ty),
+  );
+  ship.rotation.z =
+    clamp((p.x - tx) * 0.28, 0.75) +
+    (grace > 0 && dodge > 0 ? grace * 6.28 : 0);
+  ship.rotation.x = 0.23 + clamp((ty - p.y) * 0.13, 0.4);
+  p.x += (tx - p.x) * Math.min(1, dt * 12);
+  p.y += (ty - p.y) * Math.min(1, dt * 12);
+  bubble.visible = !!(timers[0] || timers[5] || grace > 0);
+  bubble.material.color.set(timers[5] ? 0x86ffba : ice);
+  if (fire <= 0) {
+    autoFire();
+    fire = save.craft === 1 ? 0.135 : 0.18;
+  }
+  if (run >= nextItem) {
+    supply();
+    nextItem = run + 4.6;
+  }
+  if (infinite || run < 32) {
+    if (run >= nextEnemy) {
+      enemy(Math.floor(Math.random() * Math.min(3, 1 + Math.ceil(lv / 2))));
+      nextEnemy = run + (3 - lv * 0.095) / slow;
+    }
+    if (run >= nextPlanet) {
+      obstacle(true);
+      nextPlanet = run + 10 / slow;
+      nextRock = run + 3 / slow;
+    }
+    if (run >= nextRock && nextPlanet - run > 2) {
+      obstacle(false);
+      nextRock = run + (3 - lv * 0.08) / slow;
+    }
+  }
+  if (!infinite && level % 3 === 2 && run >= 34 && !boss) enemy(3);
+  for (let o of [...objects]) {
+    if (o.dead) continue;
+    let q = o.p,
+      m = o.m;
+    o.age += dt;
+    switch (o.kind) {
+      case "fx":
+        m.scale.setScalar(0.01 + o.r * o.age * 3);
+        o.dead = o.age > 0.32;
+        break;
+      case "beam": {
+        let t = o.target;
+        if (t && !t.dead && t.p.z < q.z) {
+          let k = Math.min(1, (dt * 64) / (q.z - t.p.z));
+          q.x += (t.p.x + o.side * 0.75 - q.x) * k;
+          q.y += (t.p.y - q.y) * k;
+        } else q.x += o.side * dt * 6;
+        q.z -= dt * 64;
+        for (let a of objects) {
+          if (
+            a.dead ||
+            o.hits.has(a) ||
+            !["enemy", "rock", "planet"].includes(a.kind) ||
+            a.p.distanceTo(q) > a.r + 1
+          )
+            continue;
+          o.hits.add(a);
+          if (a.kind === "enemy")
+            hit(a, (1 + save.mods[0] * 0.24) * (o.pierce ? 2 : 1));
+          if (!o.pierce || a.kind === "planet") {
+            o.dead = true;
+            break;
+          }
+        }
+        o.dead ||= q.z < -76;
+        break;
+      }
+      case "enemy":
+        if (!timers[3]) {
+          q.z =
+            o === boss ? Math.min(-16, q.z + d * 12) : q.z + d * speed * 0.73;
+          if (o.type === 1) {
+            q.x += clamp(p.x - q.x, 2) * d;
+            q.y += clamp(p.y - q.y, 2) * d;
+          } else q.x = o.base + Math.sin(o.age * 1.3) * (o === boss ? 5 : 1);
+          m.rotation.z = Math.sin(o.age * 2) * 0.25;
+          o.cool -= d;
+          if (o.cool <= 0 && q.z < -7 && q.z > -42) {
+            shot(o, 0);
+            if (o === boss) {
+              shot(o, 2);
+              shot(o, -2);
+            }
+            o.cool = o === boss ? 0.92 : 2.3;
+          }
+        }
+        break;
+      case "bolt":
+        if (!timers[3]) {
+          q.z += d * 16;
+          q.x += d * o.vx;
+          q.y += d * o.vy;
+        }
+        break;
+      default:
+        q.z += d * speed;
+        if (o.kind !== "planet") m.rotation.y += d * 1.5;
+        if (o.label) {
+          let v = q.clone().project(cam);
+          o.label.style.left = (1 + v.x) * 50 + "%";
+          o.label.style.top = (1 - v.y) * 50 - 6 + "%";
+        }
+    }
+    if (!["fx", "beam"].includes(o.kind) && q.distanceTo(p) < o.r + 0.47) {
+      if (o.kind === "item") collect(o.item);
+      else damage(o);
+      if (o.kind !== "planet") o.dead = true;
+    }
+    if (q.z > 3) o.dead = true;
+  }
+  objects = objects.filter((o) => {
+    if (o.dead) {
+      scene.remove(o.m);
+      o.label?.remove();
+    }
+    return !o.dead;
+  });
+  if (hp <= 0) return finish(false);
+  if (!infinite && (boss?.dead || (level % 3 !== 2 && run >= 40)))
+    return finish(true);
+  if (infinite && Math.floor(run) > Math.floor(run - dt)) score += 10;
+  let danger = objects.find(
+    (o) =>
+      o.kind === "planet" &&
+      o.p.z < 0 &&
+      o.p.z > -34 &&
+      Math.hypot(o.p.x - p.x, o.p.y - p.y) < o.r + 0.47,
+  );
+  let stat =
+    "♥ " +
+    hp +
+    "/" +
+    maxHP() +
+    "　 " +
+    (infinite
+      ? "∞ " + Math.floor(run) + "s"
+      : names[level] +
+        " " +
+        (boss
+          ? "모선 " + Math.ceil((100 * Math.max(0, boss.hp)) / boss.total) + "%"
+          : Math.floor((run / (level % 3 === 2 ? 34 : 40)) * 100) + "%")) +
+    "　 " +
+    score;
+  $("status").textContent = stat;
+  $("info").textContent = danger
+    ? danger.p.x > 0
+      ? "◀ 왼쪽으로 회피"
+      : "오른쪽으로 회피 ▶"
+    : until > run
+      ? notice
+      : timers
+          .map((v, i) => (v ? items[i] + " " + Math.ceil(v) + "s" : ""))
+          .filter(Boolean)
+          .join("　") || (run < 3 ? "드래그 · WASD 이동　/　자동 사격" : "");
+  buttons.forEach((b, i) => {
+    let label =
+      i < 2
+        ? i + 1 + " " + (items[slots[i]] || "빈 칸")
+        : i === 2
+          ? "회피 " + (dodge > 0 ? Math.ceil(dodge) : "")
+          : "초신성 " + Math.floor(energy) + "%";
+    if (b.textContent !== label) b.textContent = label;
+    b.disabled = i < 2 ? slots[i] == null : i === 2 ? dodge > 0 : energy < 100;
+  });
+}
+home();
+let previous = performance.now();
+function loop(now) {
+  let dt = Math.min(0.1, (now - previous) / 1000);
+  previous = now;
+  clock += dt;
+  if (mode === "home") {
+    let portrait = innerHeight > innerWidth;
+    ship.position.set(
+      portrait ? 0 : width * 0.224,
+      (portrait ? height * 0.21 : 0) + Math.sin(clock * 1.3) * 0.24,
+      0,
+    );
+    ship.scale.setScalar(portrait ? 4.4 : Math.min(width * 0.122, 3.1));
+    ship.rotation.set(0.46, -0.98 + Math.sin(clock * 0.45) * 0.16, -0.34);
+  }
+  if (mode === "play") {
+    while (dt > 0 && mode === "play") {
+      update(Math.min(dt, 1 / 60));
+      dt -= 1 / 60;
+    }
+  }
+  if (mode === "play" || mode === "home") dust.rotation.y = clock * 0.014;
+  renderer.render(scene, cam);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+let audio;
+function tone(freq, end, duration) {
+  if (!audio || audio.state !== "running") return;
+  const osc = audio.createOscillator(),
+    gain = audio.createGain(),
+    now = audio.currentTime;
+  osc.frequency.setValueAtTime(freq, now);
+  osc.frequency.exponentialRampToValueAtTime(end, now + duration);
+  gain.gain.setValueAtTime(0.04, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(gain).connect(audio.destination);
+  osc.start();
+  osc.stop(now + duration);
+}

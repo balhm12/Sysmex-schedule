@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><title>VOID BREAKER</title>
+  <style>
+    @font-face {
+      font-family: orbit;
+      src: url(tide-heading.woff);
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    body {
+      height: 100dvh;
+      margin: 0;
+      background: #030717 center/cover no-repeat;
+      color: #effaff;
+      font:
+        16px orbit,
+        system-ui;
+      overflow: hidden;
+      touch-action: none;
+    }
+    canvas,
+    #hud,
+    #menu {
+      position: fixed;
+      inset: 0;
+    }
+    #menu {
+      background: linear-gradient(90deg, #030816e8, transparent 75%);
+      padding: 5vh 7vw;
+      overflow: auto;
+      touch-action: pan-y;
+    }
+    section {
+      margin: auto 0;
+    }
+    #menu:not([hidden]) {
+      display: flex;
+    }
+    h1 {
+      font:
+        italic 1000 min(9vw, 15vh)/0.85 Arial,
+        sans-serif;
+      letter-spacing: -0.065em;
+      margin: 0.23em 0 0.32em;
+    }
+    h1 span,
+    b {
+      color: #75f8ff;
+    }
+    small {
+      color: #9deff9;
+      letter-spacing: 0.2em;
+      font: bold 12px monospace;
+    }
+    p {
+      line-height: 1.65;
+      color: #c6d9eb;
+      font-size: clamp(13px, 2vh, 17px);
+      margin: 10px 0;
+    }
+    button {
+      color: white;
+      background: #13253eed;
+      border: 1px solid #7ec5ec69;
+      padding: 12px 17px;
+      margin: 3px;
+      font: inherit;
+      cursor: pointer;
+      clip-path: polygon(
+        10px 0,
+        100% 0,
+        100% calc(100% - 10px),
+        calc(100% - 10px) 100%,
+        0 100%,
+        0 10px
+      );
+    }
+    button:hover,
+    button.on {
+      background: #afefff;
+      color: #052137;
+    }
+    button.primary {
+      background: #ffbf66;
+      color: #23160e;
+      padding-inline: 32px;
+    }
+    button:disabled {
+      opacity: 0.65;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      width: min(86vw, 640px);
+    }
+    .grid button {
+      font-size: 14px;
+      padding: 10px 3px;
+    }
+    footer {
+      font-size: 11px;
+      color: #92a3bc;
+      margin: 16px 4px;
+    }
+    #hud {
+      pointer-events: none;
+      padding: max(12px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right));
+      text-shadow: 0 2px 5px black;
+      font-size: 14px;
+    }
+    #hud button {
+      pointer-events: auto;
+      font-size: 14px;
+      padding: 12px;
+    }
+    #pause {
+      float: right;
+    }
+    #actions {
+      position: absolute;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      width: 96%;
+      left: 2%;
+      display: flex;
+      justify-content: center;
+    }
+    #actions button {
+      min-width: 19%;
+      margin: 2px;
+      padding: 12px 5px;
+    }
+    #info {
+      text-align: center;
+      margin: 10px;
+      color: #ffe097;
+    }
+    #labels i {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font: 14px orbit;
+      padding: 3px 6px;
+      background: #061122c9;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    @media (orientation: portrait) {
+      h1 {
+        font-size: 15vw;
+      }
+      #menu {
+        background: linear-gradient(0deg, #020919ee, transparent);
+        padding: 5vh 5vw;
+      }
+      section {
+        margin: auto 0 2vh;
+      }
+      .grid {
+        width: 90vw;
+      }
+      .grid button {
+        font-size: 12px;
+      }
+      button {
+        padding: 11px;
+        font-size: 14px;
+      }
+    }
+    @media (max-height: 470px) {
+      h1 {
+        font-size: 13vh;
+      }
+      #menu {
+        padding: 3vh 5vw;
+      }
+      p,
+      footer {
+        margin: 5px 0;
+      }
+      h2 {
+        margin: 4px;
+      }
+    }
+  </style>
+  <script src="three.js"></script>
+  <div id="hud" hidden>
+    <button id="pause">Ⅱ</button>
+    <div id="status"></div>
+    <div id="info"></div>
+    <div id="labels"></div>
+    <div id="actions">
+      <button></button><button></button><button></button><button></button>
+    </div>
+  </div>
+  <div id="menu"></div>
+  <script src="game.js"></script>
+</html>
