@@ -329,16 +329,19 @@ function rr(x, y, w, h, r){
   r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
-function txt(s, x, y, size, col, al = 'center', wt = 700, glow){
+function txt(s, x, y, size, col, al = 'center', wt = 700, glow, maxWidth){
   ctx.font = `${wt} ${size}px ${FONT}`; ctx.textAlign = al; ctx.textBaseline = 'middle'; ctx.fillStyle = col;
   if (glow){ ctx.shadowColor = glow; ctx.shadowBlur = 14; }
-  ctx.fillText(s, x, y); ctx.shadowBlur = 0;
+  if (maxWidth === undefined) ctx.fillText(s, x, y);
+  else ctx.fillText(s, x, y, maxWidth);
+  ctx.shadowBlur = 0;
 }
-function heading(text, x, y, size, align = 'center'){
+function heading(text, x, y, size, align = 'center', maxWidth){
   ctx.font = `700 ${size}px ${HEADING_FONT}`;
   ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f9f0dd';
   ctx.shadowColor = '#071820'; ctx.shadowBlur = 7;
-  ctx.fillText(text, x, y);
+  if (maxWidth === undefined) ctx.fillText(text, x, y);
+  else ctx.fillText(text, x, y, maxWidth);
   ctx.shadowBlur = 0;
 }
 const controlLayer = document.getElementById('controls');
@@ -1380,8 +1383,8 @@ function drawGame(){
   if (G.mode === 'ready'){
     ctx.fillStyle = 'rgba(2,21,34,.72)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
     divePanel(cx - 250, 26, 500, 340, c.id, 121);
-    heading(c.name, cx, 70, 38);
-    txt(c.en + (G.practice ? '  ·  PRACTICE' : ''), cx, 106, 15, '#c4e3df', 'center', 700);
+    heading(c.name, cx, 75, 38, 'center', 350);
+    txt(c.en + (G.practice ? '  ·  PRACTICE' : ''), cx, 109, 15, '#c4e3df', 'center', 700, undefined, 350);
     if (G.expedition){
       txt('누르면 상승 · 떼면 하강', cx, 158, 22, '#f4eee0');
       if (G.expedition.chase){
@@ -1394,8 +1397,8 @@ function drawGame(){
       }
     } else { drawHowTo(cx, 132); legend(cx, 290); }
     if (c.mini.length || c.fast.length) txt('분홍 문 = 미니 · 노란 문 = 고속', cx, 322, 16, '#e8fbff', 'center', 600);
-    if (G.collisionRetry) txt('충돌 후 더 안전한 지점에서 다시 눌러 시작', cx, 352, 15, '#ffe2a6', 'center', 700);
-    if (G.practice) txt('연습 모드 · 자동 체크포인트 · 연습 기록 저장', cx, 352, 15, '#9dffb0', 'center', 700);
+    if (G.collisionRetry) txt('충돌 후 더 안전한 지점에서 다시 눌러 시작', cx, 344, 15, '#ffe2a6', 'center', 700);
+    if (G.practice) txt('연습 모드 · 자동 체크포인트 · 연습 기록 저장', cx, 344, 15, '#9dffb0', 'center', 700);
     button(cx - 126, 395, 252, 50, '화면을 눌러 시작', () => { startRun(); cv.focus({preventScroll:true}); }, {size:21, ghost:true});
     button(16, H - 60, 120, 44, '← 뒤로', () => go(() => { scene = G.expedition ? 'expeditions' : 'levels'; }), {ghost:true, size:16});
   }
@@ -1404,9 +1407,10 @@ function drawGame(){
     const width = 516, left = cx - width / 2, inset = 25, gap = 14;
     const contentWidth = width - inset * 2, secondaryWidth = (contentWidth - gap) / 2;
     divePanel(left, 58, width, 365, c.id, 158);
-    heading('일시정지', left + 48, 108, 41, 'left');
-    txt(`${c.name} · ${Math.floor(prog * 100)}%`, left + 50, 145, 17, '#c6e1dc', 'left', 700);
-    drawSub(left + width - 101, 116, false, 3.65, undefined, 0);
+    const titleInset = 62, titleWidth = 258;
+    heading('일시정지', left + titleInset, 112, 41, 'left', titleWidth);
+    txt(`${c.name} · ${Math.floor(prog * 100)}%`, left + titleInset, 147, 17, '#c6e1dc', 'left', 700, undefined, titleWidth);
+    drawSub(left + width - 101, 118, false, 3.45, undefined, 0);
     const actionHeight = Math.max(54, 44 / S);
     button(left + inset, 169, contentWidth, actionHeight, '▶  계속하기', () => setPause(false),
       {size:23, console:true, label:'계속하기'});
@@ -1420,14 +1424,14 @@ function drawGame(){
     const a = clamp(G.winT * 2, 0, 1); ctx.fillStyle = `rgba(2,21,34,${0.72 * a})`; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
     for (const q of G.conf){ ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillStyle = '#e6ab59'; ctx.fillRect(-2, -1, 4, 2); ctx.restore(); }
     ctx.globalAlpha = a; divePanel(cx - 230, 38, 460, 472, c.id, 194);
-    heading(G.collisionRetry ? '재시작 모드 클리어' : G.practice ? '연습 클리어' : '탐사 완료', cx, 100, 40);
+    heading(G.collisionRetry ? '재시작 모드 클리어' : G.practice ? '연습 클리어' : '탐사 완료', cx, 108, 40, 'center', 340);
     if (G.expedition){
       const dive = G.expedition;
       const result = dive.chase ? `심연 탈출 성공 · 캡슐 ${dive.found.size}/5` : `${dive.route === 'secret' ? '숨은 통로' : '일반 통로'} · 생물 관측 ${dive.found.size}종`;
       txt(result, cx, 175, 24, '#ffe2a6');
     }
     const sc = G.stars; for (let i = 0; !G.expedition && i < 3; i++){ const on = i < sc && G.winT > 0.3 + i * 0.25; txt(on ? '★' : '☆', cx + (i - 1) * 62, 170, on ? 58 : 50, on ? '#ffd84a' : 'rgba(255,255,255,.35)', 'center', 900, on ? '#fa0' : null); }
-    txt(`${c.name}  ·  시도 ${G.attempts}회  ·  ${Math.floor(G.runT)}초`, cx, 234, 18, '#e8fbff', 'center', 600);
+    txt(`${c.name}  ·  시도 ${G.attempts}회  ·  ${Math.floor(G.runT)}초`, cx, 234, 18, '#e8fbff', 'center', 600, undefined, 366);
     if (G.collisionRetry) txt('재시작 모드 최고 기록에 반영되며 별은 지급되지 않아요', cx, 262, 15, '#ffe2a6', 'center', 600);
     if (G.practice) txt('연습 최고 기록에 반영되며 별은 지급되지 않아요', cx, 262, 15, '#9dffb0', 'center', 600);
     const actionHeight = Math.max(48, 44 / S);
