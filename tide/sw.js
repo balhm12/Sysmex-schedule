@@ -1,17 +1,17 @@
-const CACHE = 'tide-runner-renewal-11';
+const CACHE = 'orbit-runner-1';
 const SCOPE = self.registration.scope;
 const HOME = new URL('./', SCOPE).href;
 const PRECACHE = [
-  HOME, './index.html', './manifest.webmanifest', './icons/icon-192.png',
-  './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon-180.png',
-  './art/kelp-sub.webp', './art/kelp.webp', './art/reef.webp', './art/abyss.webp', './art/limestone.webp',
-  './art/jelly.webp', './art/nautilus.webp', './art/shadow.webp',
-  './art/kelp-maze.webp', './art/coral-rift.webp', './art/current-gate.webp',
-  './art/basalt-drop.webp', './art/lightless-trench.webp', './art/abyssal-edge.webp',
-  './art/reef-spike.webp', './art/reef-cutter.webp', './art/reef-mine.webp',
-  './art/manta-ivory.webp', './art/manta-reef.webp', './art/manta-abyss.webp',
-  './art/foreground-kelp.webp', './art/foreground-reef.webp', './art/foreground-abyss.webp',
-  './fonts/tide-text.woff', './fonts/tide-text-bold.woff', './fonts/tide-heading.woff'
+  HOME, './index.html', './manifest.webmanifest',
+  './icons/apple-touch-icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
+  './icons/maskable-512.png', './art/accretion-disk.webp', './art/asteroid-belt.webp',
+  './art/distortion-tunnel.webp', './art/event-horizon.webp', './art/gravity-lens.webp',
+  './art/limestone.webp', './art/lunar-orbit.webp', './art/orbital-cover.webp',
+  './art/orbiter-abyss.webp', './art/orbiter-ivory.webp', './art/orbiter-reef.webp',
+  './art/reef-cutter.webp', './art/reef-mine.webp', './art/reef-spike.webp',
+  './art/ringed-giant.webp', './art/singularity.webp', './art/stardust.webp',
+  './art/wormhole-exit.webp', './art/wormhole-inlet.webp', './art/wormhole.webp',
+  './fonts/tide-heading.woff', './fonts/tide-text-bold.woff', './fonts/tide-text.woff',
 ].map(path => new URL(path, SCOPE).href);
 const ASSETS = new Set(PRECACHE);
 
@@ -21,7 +21,7 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(
-    keys.filter(key => key.startsWith('tide-runner-renewal-') && key !== CACHE)
+    keys.filter(key => key.startsWith('orbit-runner-') && key !== CACHE)
       .map(key => caches.delete(key))
   )).then(() => self.clients.claim()));
 });

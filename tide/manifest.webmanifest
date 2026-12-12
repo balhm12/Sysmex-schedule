@@ -1,7 +1,7 @@
 {
-  "name": "TIDE RUNNER · 타이드 러너",
-  "short_name": "타이드 러너",
-  "description": "원버튼 웨이브 러너. 3개 스테이지, 연습 모드. 오프라인에서도 실행됩니다.",
+  "name": "ORBIT RUNNER · 오빗 러너",
+  "short_name": "오빗 러너",
+  "description": "행성 궤도에서 블랙홀까지. 스테이지 9개와 웜홀 탐사, 오프라인 플레이.",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
@@ -10,8 +10,21 @@
   "background_color": "#071c22",
   "theme_color": "#071c22",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

@@ -6,12 +6,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="타이드 러너">
+<meta name="apple-mobile-web-app-title" content="오빗 러너">
 <meta name="theme-color" content="#071c22">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<title>TIDE RUNNER · 타이드 러너</title>
+<title>ORBIT RUNNER · 오빗 러너</title>
 <style>
   @font-face{font-family:"Tide Text";src:url("./fonts/tide-text.woff") format("woff");font-weight:400 600;font-display:swap}
   @font-face{font-family:"Tide Text";src:url("./fonts/tide-text-bold.woff") format("woff");font-weight:700 900;font-display:swap}
@@ -29,7 +29,7 @@
 </style>
 </head>
 <body>
-<canvas id="c" tabindex="-1" aria-label="TIDE RUNNER 게임 화면"></canvas>
+<canvas id="c" tabindex="-1" aria-label="ORBIT RUNNER 게임 화면"></canvas>
 <div id="controls" aria-label="게임 조작"></div>
 <div id="stage-status" role="status" aria-live="polite"></div>
 <script>
@@ -40,7 +40,7 @@ const H = 540, STEP = 1/120;
 const FONT = '"Tide Text",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 const HEADING_FONT = '"Tide Heading",Georgia,serif';
 for (const sample of ['400 16px "Tide Text"', '800 16px "Tide Text"', '700 32px "Tide Heading"']){
-  document.fonts.load(sample, '타이드 러너').catch(() => {});
+  document.fonts.load(sample, '오빗 러너').catch(() => {});
 }
 let W = 960, S = 1, dpr = 1, oy = 0;
 function resize(){
@@ -55,24 +55,25 @@ const rnd = (s => () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 function rng(s){ return rnd(s); }
 
 /* ============ 저장 ============ */
-const SAVE_KEY = 'tide-runner-v2';
+const SAVE_KEY = 'orbit-runner-v1';
 const save = {best:[0,0,0], pbest:[0,0,0], clears:[0,0,0], stars:[0,0,0], deaths:0, music:0.7, sfx:0.9, vib:true, shake:true};
 try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (o) Object.assign(save, o); } catch(e){}
 function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e){} }
 
 /* ============ 스테이지 ============ */
 const LEVELS = [
-  {id:0, name:'얕은 바다', en:'SHALLOWS', diff:1, hue:176, len:20000, gap0:350, gap1:210, spd0:400, spd1:520, segMin:110, segVar:200, shortP:0.04, spikeFrom:2400, spikeGap:[400,320], spikeMax:2, saws:false, coral:[5200,1500], mines:null, mover:0, mini:[], fast:[], bpm:118, scale:[0,2,4,7,9]},
-  {id:1, name:'밀물', en:'HIGH TIDE', diff:2, hue:210, len:32000, gap0:330, gap1:160, spd0:440, spd1:640, segMin:85, segVar:180, shortP:0.1, spikeFrom:1900, spikeGap:[280,260], spikeMax:3, saws:true, sawTo:0.8, sawStep:[280,240], sawMin:130, coral:[2800,900], mines:[4200,1100], mover:0.12, mini:[[.30,.38],[.64,.72]], fast:[[.46,.54],[.84,1.01]], bpm:132, scale:[0,2,3,7,8]},
-  {id:2, name:'심해', en:'ABYSS', diff:3, hue:268, len:42000, gap0:310, gap1:122, spd0:480, spd1:720, segMin:60, segVar:170, shortP:0.2, spikeFrom:1700, spikeGap:[190,200], spikeMax:3, saws:true, sawTo:1.0, sawStep:[200,180], sawMin:105, coral:[2200,520], mines:[3000,640], mover:0.3, mini:[[.18,.26],[.44,.54],[.70,.80]], fast:[[.32,.40],[.58,.68],[.88,1.01]], bpm:146, scale:[0,1,4,5,7,8]},
-  {id:3, art:0, name:'해초 미로', en:'KELP MAZE', diff:3, hue:158, len:30000, gap0:330, gap1:166, spd0:490, spd1:735, segMin:84, segVar:170, shortP:0.12, spikeFrom:2200, spikeGap:[245,220], spikeMax:3, saws:true, sawTo:.78, sawStep:[300,190], sawMin:146, coral:[3300,1100], mines:[5400,1900], mover:.16, mini:[[.46,.55]], fast:[[.25,.32],[.72,.81]], bpm:148, scale:[0,2,4,7,9]},
-  {id:4, art:1, name:'산호 협곡', en:'CORAL RIFT', diff:3, hue:195, len:34000, gap0:325, gap1:158, spd0:505, spd1:750, segMin:78, segVar:165, shortP:0.14, spikeFrom:2100, spikeGap:[230,205], spikeMax:3, saws:true, sawTo:.83, sawStep:[275,180], sawMin:145, coral:[2700,850], mines:[4600,1700], mover:.22, mini:[[.38,.47],[.72,.79]], fast:[[.22,.29],[.55,.64]], bpm:152, scale:[0,2,3,7,8]},
-  {id:5, art:1, name:'조류 관문', en:'CURRENT GATE', diff:4, hue:205, len:37000, gap0:318, gap1:150, spd0:520, spd1:770, segMin:73, segVar:160, shortP:0.16, spikeFrom:2000, spikeGap:[218,193], spikeMax:3, saws:true, sawTo:.88, sawStep:[254,174], sawMin:143, coral:[2500,790], mines:[3850,1500], mover:.28, mini:[[.31,.4],[.68,.76]], fast:[[.19,.27],[.48,.6],[.85,.92]], bpm:156, scale:[0,2,3,7,8]},
-  {id:6, art:2, name:'현무암 낭떠러지', en:'BASALT DROP', diff:4, hue:232, len:40000, gap0:310, gap1:143, spd0:535, spd1:790, segMin:70, segVar:154, shortP:0.18, spikeFrom:1900, spikeGap:[207,188], spikeMax:3, saws:true, sawTo:.92, sawStep:[239,170], sawMin:139, coral:[2450,730], mines:[3400,1350], mover:.34, mini:[[.28,.36],[.57,.65],[.81,.88]], fast:[[.4,.49],[.69,.78]], bpm:160, scale:[0,1,4,5,7,8]},
-  {id:7, art:2, name:'빛 없는 골짜기', en:'LIGHTLESS TRENCH', diff:5, hue:257, len:43000, gap0:304, gap1:136, spd0:550, spd1:810, segMin:67, segVar:149, shortP:0.19, spikeFrom:1800, spikeGap:[196,179], spikeMax:4, saws:true, sawTo:.95, sawStep:[226,165], sawMin:132, coral:[2320,685], mines:[3100,1220], mover:.40, mini:[[.23,.32],[.5,.6],[.76,.85]], fast:[[.35,.45],[.64,.73],[.88,.97]], bpm:164, scale:[0,1,4,5,7,8]},
-  {id:8, art:2, name:'심연의 끝', en:'ABYSSAL EDGE', diff:5, hue:280, len:46000, gap0:298, gap1:128, spd0:570, spd1:835, segMin:64, segVar:144, shortP:0.21, spikeFrom:1720, spikeGap:[182,172], spikeMax:4, saws:true, sawTo:.98, sawStep:[212,159], sawMin:128, coral:[2200,640], mines:[2800,1080], mover:.47, mini:[[.19,.28],[.43,.52],[.69,.78]], fast:[[.31,.39],[.56,.66],[.81,.94]], bpm:170, scale:[0,1,4,5,7,8]}
+  {id:0, name:'달 저궤도', en:'LUNAR ORBIT', diff:1, hue:176, len:20000, gap0:350, gap1:210, spd0:400, spd1:520, segMin:110, segVar:200, shortP:0.04, spikeFrom:2400, spikeGap:[400,320], spikeMax:2, saws:false, coral:[5200,1500], mines:null, mover:0, mini:[], fast:[], bpm:118, scale:[0,2,4,7,9]},
+  {id:1, art:0, name:'고리 행성', en:'RINGED GIANT', diff:2, hue:210, len:32000, gap0:330, gap1:160, spd0:440, spd1:640, segMin:85, segVar:180, shortP:0.1, spikeFrom:1900, spikeGap:[280,260], spikeMax:3, saws:true, sawTo:0.8, sawStep:[280,240], sawMin:130, coral:[2800,900], mines:[4200,1100], mover:0.12, mini:[[.30,.38],[.64,.72]], fast:[[.46,.54],[.84,1.01]], bpm:132, scale:[0,2,3,7,8]},
+  {id:2, art:0, name:'소행성 벨트', en:'ASTEROID BELT', diff:3, hue:268, len:42000, gap0:310, gap1:122, spd0:480, spd1:720, segMin:60, segVar:170, shortP:0.2, spikeFrom:1700, spikeGap:[190,200], spikeMax:3, saws:true, sawTo:1.0, sawStep:[200,180], sawMin:105, coral:[2200,520], mines:[3000,640], mover:0.3, mini:[[.18,.26],[.44,.54],[.70,.80]], fast:[[.32,.40],[.58,.68],[.88,1.01]], bpm:146, scale:[0,1,4,5,7,8]},
+  {id:3, art:1, name:'웜홀 입구', en:'WORMHOLE INLET', diff:3, hue:158, len:30000, gap0:330, gap1:166, spd0:490, spd1:735, segMin:84, segVar:170, shortP:0.12, spikeFrom:2200, spikeGap:[245,220], spikeMax:3, saws:true, sawTo:.78, sawStep:[300,190], sawMin:146, coral:[3300,1100], mines:[5400,1900], mover:.16, mini:[[.46,.55]], fast:[[.25,.32],[.72,.81]], bpm:148, scale:[0,2,4,7,9]},
+  {id:4, art:1, name:'왜곡 터널', en:'DISTORTION TUNNEL', diff:3, hue:195, len:34000, gap0:325, gap1:158, spd0:505, spd1:750, segMin:78, segVar:165, shortP:0.14, spikeFrom:2100, spikeGap:[230,205], spikeMax:3, saws:true, sawTo:.83, sawStep:[275,180], sawMin:145, coral:[2700,850], mines:[4600,1700], mover:.22, mini:[[.38,.47],[.72,.79]], fast:[[.22,.29],[.55,.64]], bpm:152, scale:[0,2,3,7,8]},
+  {id:5, art:1, name:'웜홀 출구', en:'WORMHOLE EXIT', diff:4, hue:205, len:37000, gap0:318, gap1:150, spd0:520, spd1:770, segMin:73, segVar:160, shortP:0.16, spikeFrom:2000, spikeGap:[218,193], spikeMax:3, saws:true, sawTo:.88, sawStep:[254,174], sawMin:143, coral:[2500,790], mines:[3850,1500], mover:.28, mini:[[.31,.4],[.68,.76]], fast:[[.19,.27],[.48,.6],[.85,.92]], bpm:156, scale:[0,2,3,7,8]},
+  {id:6, art:2, name:'중력 렌즈', en:'GRAVITY LENS', diff:4, hue:232, len:40000, gap0:310, gap1:143, spd0:535, spd1:790, segMin:70, segVar:154, shortP:0.18, spikeFrom:1900, spikeGap:[207,188], spikeMax:3, saws:true, sawTo:.92, sawStep:[239,170], sawMin:139, coral:[2450,730], mines:[3400,1350], mover:.34, mini:[[.28,.36],[.57,.65],[.81,.88]], fast:[[.4,.49],[.69,.78]], bpm:160, scale:[0,1,4,5,7,8]},
+  {id:7, art:2, name:'강착원반', en:'ACCRETION DISK', diff:5, hue:257, len:43000, gap0:304, gap1:136, spd0:550, spd1:810, segMin:67, segVar:149, shortP:0.19, spikeFrom:1800, spikeGap:[196,179], spikeMax:4, saws:true, sawTo:.95, sawStep:[226,165], sawMin:132, coral:[2320,685], mines:[3100,1220], mover:.40, mini:[[.23,.32],[.5,.6],[.76,.85]], fast:[[.35,.45],[.64,.73],[.88,.97]], bpm:164, scale:[0,1,4,5,7,8]},
+  {id:8, art:2, name:'사건의 지평선', en:'EVENT HORIZON', diff:5, hue:280, len:46000, gap0:298, gap1:128, spd0:570, spd1:835, segMin:64, segVar:144, shortP:0.21, spikeFrom:1720, spikeGap:[182,172], spikeMax:4, saws:true, sawTo:.98, sawStep:[212,159], sawMin:128, coral:[2200,640], mines:[2800,1080], mover:.47, mini:[[.19,.28],[.43,.52],[.69,.78]], fast:[[.31,.39],[.56,.66],[.81,.94]], bpm:170, scale:[0,1,4,5,7,8]}
 ];
 const SHIELD_SECONDS = 3.5;
+const PULSE_SECONDS = 5;
 const LEVEL_PAGE_SIZE = 3;
 const LEVEL_PAGE_COUNT = Math.ceil(LEVELS.length / LEVEL_PAGE_SIZE);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -176,17 +177,17 @@ function buildLevel(c){
   const coralD = (cr, x) => { const t = (x - (cr.x - cr.w / 2)) / cr.w; return t <= 0 || t >= 1 ? 0 : cr.h * Math.sqrt(Math.sin(Math.PI * t)); };
   const gates = [];
   c.mini.forEach(([a, b]) => { gates.push({x:a * LEN, c:'#ff6ad5', l:'미니'}); gates.push({x:b * LEN, c:'#ff6ad5', l:'보통'}); });
-  c.fast.forEach(([a, b]) => { gates.push({x:a * LEN, c:'#ffd84a', l:'고속 »'}); if (b < 1) gates.push({x:b * LEN, c:'#ffd84a', l:'보통'}); });
+  c.fast.forEach(([a, b]) => { gates.push({x:a * LEN, c:'#ffd84a', l:'워프 »'}); if (b < 1) gates.push({x:b * LEN, c:'#ffd84a', l:'보통'}); });
   const hints = [];
   if (c.id === 0){
-    hints.push({x:150, t:'누르고 있으면 위로 ▲'}, {x:560, t:'떼면 아래로 ▼'}, {x:1000, t:'눌렀다 뗐다 하며 통로 가운데를 따라가세요'}, {x:2650, t:'빨간 가시는 닿으면 실패! ▲▼'});
+    hints.push({x:150, t:'누르고 있으면 위로 ▲'}, {x:560, t:'떼면 아래로 ▼'}, {x:1000, t:'눌렀다 뗐다 하며 통로 가운데를 따라가세요'}, {x:2650, t:'뾰족한 파편는 닿으면 실패! ▲▼'});
   }
-  if (c.mini.length) hints.push({x:c.mini[0][0] * LEN - 450, t:'분홍 문: 미니 웨이브 (작아지고 통로도 좁아져요)'});
-  if (c.fast.length) hints.push({x:c.fast[0][0] * LEN - 450, t:'노란 문 »: 고속 구간'});
-  if (saws.length) hints.push({x:saws[0].x - 380, t:'회전 톱날 주의!'});
-  if (corals.length) hints.push({x:corals[0].x - 420, t:'산호 기둥: 벽에서 튀어나와요'});
-  if (mines.length) hints.push({x:mines[0].x - 420, t:'가시 기뢰: 통로 안에 떠 있어요'});
-  if (saws.some(q => q.amp)) { const q = saws.find(z => z.amp); hints.push({x:q.x - 520, t:'움직이는 톱날: 타이밍!'}); }
+  if (c.mini.length) hints.push({x:c.mini[0][0] * LEN - 450, t:'보라색 관문: 미니 웨이브 (작아지고 통로도 좁아져요)'});
+  if (c.fast.length) hints.push({x:c.fast[0][0] * LEN - 450, t:'주황색 관문 »: 워프 구간'});
+  if (saws.length) hints.push({x:saws[0].x - 380, t:'회전 절단기 주의!'});
+  if (corals.length) hints.push({x:corals[0].x - 420, t:'암석 돌출부: 벽에서 튀어나와요'});
+  if (mines.length) hints.push({x:mines[0].x - 420, t:'접촉 기뢰: 통로 안에 떠 있어요'});
+  if (saws.some(q => q.amp)) { const q = saws.find(z => z.amp); hints.push({x:q.x - 520, t:'움직이는 절단기: 타이밍!'}); }
   function inTri(px, py, p){
     const s1 = (px - p[1][0]) * (p[0][1] - p[1][1]) - (p[0][0] - p[1][0]) * (py - p[1][1]);
     const s2 = (px - p[2][0]) * (p[1][1] - p[2][1]) - (p[1][0] - p[2][0]) * (py - p[2][1]);
@@ -223,6 +224,11 @@ function buildLevel(c){
     }
     return false;
   };
+  const gravityAt = x => {
+    if (c.id < 6) return 0;
+    return (54 + 12 * (c.id - 6)) * (zoneBlend(x, LEN * .23, LEN * .40) - zoneBlend(x, LEN * .61, LEN * .81));
+  };
+  if (c.id >= 6) hints.push({x:LEN * .23 - 300, t:'중력 구간 · 화살표 방향으로 끌려갑니다'});
   const hazards = [...spikes, ...saws, ...corals, ...mines];
   const shields = [];
   for (const fraction of [.22, .50, .78]){
@@ -234,14 +240,36 @@ function buildLevel(c){
     }
   }
   if (c.id === 0 && shields.length) hints.push({x:shields[0].x - 300, t:'보호막을 얻으면 잠시 장애물을 통과해요'});
-  return {c, LEN, pts, spikes, saws, corals, mines, shields, sawY, coralD, hitCoral, hitMine, gates, hints, gapAt, cAt, ceilAt, floorAt, speedAt, zoneF, hitSpike, hitSaw};
+  const pulseCells = [], interceptors = [];
+  if (c.id >= 3){
+    for (const fraction of [.14, .54]){
+      const start = Math.round(LEN * fraction);
+      for (let x = start; x < start + 1500; x += 40){
+        if (hazards.some(hazard => Math.abs(hazard.x - x) < 90) || shields.some(shield => Math.abs(shield.x - x) < 125)) continue;
+        pulseCells.push({x, y:cAt(x)});
+        break;
+      }
+    }
+    for (const [i,fraction] of [.18, .35, .59, .74, .89].entries()){
+      const start = Math.round(LEN * fraction);
+      for (let x = start; x < start + 1500; x += 35){
+        const gap = gapAt(x);
+        if (gap < 136 || hazards.some(hazard => Math.abs(hazard.x - x) < 72) ||
+            [...pulseCells,...shields].some(item => Math.abs(item.x - x) < 100)) continue;
+        interceptors.push({x, y:cAt(x) + (i % 2 ? 1 : -1) * gap * .2, radius:i % 2 ? 15 : 13, drone:i % 2 === 0});
+        break;
+      }
+    }
+    if (pulseCells.length) hints.push({x:pulseCells[0].x - 260, t:'펄스포 셀 · 앞의 파괴 가능한 장애물을 자동 조준'});
+  }
+  return {c, LEN, pts, spikes, saws, corals, mines, shields, pulseCells, interceptors, gravityAt, sawY, coralD, hitCoral, hitMine, gates, hints, gapAt, cAt, ceilAt, floorAt, speedAt, zoneF, hitSpike, hitSaw};
 }
 
 /* ============ 전역 상태 ============ */
 let scene = 'menu';           // menu | levels | settings | help | game
 let T = 0, wantPractice = false, wantCollisionRetry = false, resetArm = 0, muted = false;
 const canVib = typeof navigator.vibrate === 'function';
-const G = {shieldTime:0, usedShields:new Set(), L:null, lv:0, practice:false, mode:'ready', paused:false, wx:0, wy:H/2, hold:false, down:false, attempts:1, deadT:0, flash:0, shake:0,
+const G = {shieldTime:0, usedShields:new Set(), pulseTime:0, pulseBeam:null, usedCells:new Set(), destroyed:new Set(), L:null, lv:0, practice:false, mode:'ready', paused:false, wx:0, wy:H/2, hold:false, down:false, attempts:1, deadT:0, flash:0, shake:0,
            trail:[], parts:[], conf:[], cps:[], auto:true, nextCp:2500, runT:0, lastPct:0, newBest:false, stars:0, winT:0, bubT:0, dieT:0};
 const D = {x:0, y:H/2, hold:false, trail:[]};     // 메뉴 배경 자동 시연
 let ui = [], mouse = {x:-1, y:-1, down:false}, trans = null;
@@ -441,13 +469,13 @@ function loadArt(name){
   asset.src = './art/' + name + '.webp';
   return asset;
 }
-const menuArt = loadArt('kelp-sub');
-const stageArt = ['kelp', 'reef', 'abyss', 'kelp-maze', 'coral-rift', 'current-gate',
-  'basalt-drop', 'lightless-trench', 'abyssal-edge'].map(loadArt);
+const menuArt = loadArt('orbital-cover');
+const stageArt = ['lunar-orbit', 'ringed-giant', 'asteroid-belt', 'wormhole-inlet', 'distortion-tunnel',
+  'wormhole-exit', 'gravity-lens', 'accretion-disk', 'event-horizon'].map(loadArt);
 const hazardArt = ['reef-spike', 'reef-cutter', 'reef-mine'].map(loadArt);
-const mantaArt = Object.fromEntries(['ivory', 'reef', 'abyss'].map(id => [id, loadArt('manta-' + id)]));
+const mantaArt = Object.fromEntries(['ivory', 'reef', 'abyss'].map(id => [id, loadArt('orbiter-' + id)]));
 const limestone = loadArt('limestone');
-const foregroundArt = ['foreground-kelp', 'foreground-reef', 'foreground-abyss'].map(loadArt);
+
 const beamArt = document.createElement('canvas');
 beamArt.width = 144; beamArt.height = 72;
 {
@@ -463,9 +491,9 @@ beamArt.width = 144; beamArt.height = 72;
   beam.closePath(); beam.fill();
 }
 let rockPattern;
-const wallTint = ['rgba(15,47,35,.52)', 'rgba(28,41,52,.58)', 'rgba(24,22,51,.66)'];
-const water = ['#0c4047', '#112f45', '#171d39'];
-const edgeColors = ['#a7c9b0', '#acd0d7', '#b8bddb'];
+const wallTint = ['rgba(22,36,60,.60)', 'rgba(43,26,61,.65)', 'rgba(59,26,40,.64)'];
+const water = ['#111c34', '#191330', '#27121f'];
+const edgeColors = ['#a9c8e4', '#baafe2', '#d4ad9a'];
 
 function coverArt(asset, x, y, w, h, anchor = 0.5){
   if (!asset.naturalWidth) return;
@@ -474,10 +502,10 @@ function coverArt(asset, x, y, w, h, anchor = 0.5){
   ctx.drawImage(asset, (asset.naturalWidth - sw) * anchor, (asset.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
 }
 
-const plankton = [];
+const starscape = [];
 {
   const r = rng(55);
-  for (let i = 0; i < 26; i++) plankton.push({x:r() * 1800, y:r() * H, r:0.7 + r() * 2, sp:6 + r() * 15, par:0.12 + r() * 0.45});
+  for (let i = 0; i < 52; i++) starscape.push({x:r() * 1800, y:r() * H, r:0.45 + r() * 1.5, sp:0, par:0.12 + r() * 0.45});
 }
 
 function drawBackdrop(camX, stage, habitat = stage){
@@ -498,38 +526,8 @@ function drawBackdrop(camX, stage, habitat = stage){
   ctx.fillStyle = haze;
   ctx.fillRect(-20, -oy - 20, W + 40, h);
 
-  {
-    const base = H * .76;
-    const shift = camX * .15;
-    ctx.beginPath();
-    ctx.moveTo(-20, H + oy + 30);
-    for (let x = -20; x < W + 44; x += 24){
-      const t = x + shift;
-      ctx.lineTo(x, base + Math.sin(t / (103 - stage * 19)) * 24 + Math.sin(t / 41) * 12);
-    }
-    ctx.lineTo(W + 44, H + oy + 30);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(19,58,64,.32)';
-    ctx.fill();
-  }
-  const foreground = foregroundArt[stage];
-  if (foreground.naturalWidth){
-    const tile = 630, height = Math.min(295, tile * foreground.naturalHeight / foreground.naturalWidth);
-    const shift = camX * .44;
-    const firstTile = Math.floor(shift / tile);
-    ctx.save(); ctx.globalAlpha = .72;
-    for (let i = firstTile; i * tile - shift < W + 1; i++){
-      const x = i * tile - shift;
-      ctx.save();
-      ctx.translate(x + (i % 2 ? tile : 0), H + 18 - height);
-      ctx.scale(i % 2 ? -1 : 1, 1);
-      ctx.drawImage(foreground, 0, 0, tile + 1, height);
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-  ctx.fillStyle = 'rgba(185,234,223,.46)';
-  for (const p of plankton){
+  ctx.fillStyle = 'rgba(191,218,245,.63)';
+  for (const p of starscape){
     const span = W + 60;
     const x = ((p.x - camX * p.par) % span + span) % span - 30;
     const y = ((p.y - T * p.sp) % H + H) % H;
@@ -569,6 +567,40 @@ function drawSub(px, py, hold, size, skin = skins.find(item => item.id === journ
   ctx.fillStyle = '#b3d6d2'; ctx.fillRect(-13, -1, 5, 2);
   ctx.restore();
 }
+function drawPulseObjects(level, camX){
+  ctx.save();
+  for (const cell of level.pulseCells ?? []){
+    const x = cell.x - camX, y = cell.y;
+    if (x < -30 || x > W + 30 || G.usedCells.has(cell.x)) continue;
+    ctx.beginPath(); ctx.moveTo(x, y - 18); ctx.lineTo(x + 16, y); ctx.lineTo(x, y + 18); ctx.lineTo(x - 16, y);
+    ctx.closePath(); ctx.fillStyle = '#644526'; ctx.fill(); ctx.strokeStyle = '#ffe1a5'; ctx.lineWidth = 2.4; ctx.stroke();
+    txt('ϟ', x, y - 1, 23, '#fff3c9');
+  }
+  for (const item of level.interceptors ?? []){
+    const x = item.x - camX;
+    if (x < -35 || x > W + 35 || G.destroyed.has(item.x)) continue;
+    const y = interceptorY(item, G.wx), r = item.radius;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++){
+      const angle = i * Math.PI / 3;
+      ctx.lineTo(x + Math.cos(angle) * r, y + Math.sin(angle) * r);
+    }
+    ctx.closePath(); ctx.fillStyle = item.drone ? '#463248' : '#514549'; ctx.fill();
+    ctx.strokeStyle = item.drone ? '#ffac8b' : '#d1bbc2'; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 4, 0, 2 * Math.PI);
+    ctx.fillStyle = item.drone ? '#ffce9e' : '#817681'; ctx.fill();
+  }
+  if (G.pulseBeam){
+    const ray = G.pulseBeam;
+    ctx.globalAlpha = clamp(ray.life / .18, 0, 1);
+    ctx.beginPath(); ctx.moveTo(ray.fromX - camX, ray.fromY); ctx.lineTo(ray.x - camX, ray.y);
+    ctx.strokeStyle = '#fce1a7'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.beginPath(); ctx.arc(ray.x - camX, ray.y, 20, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#f4a86e'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawWorld(L, camX, o){
   const hue = o.hue, pul = o.pul;
   const stagePalette = artIndex(L.c);
@@ -692,7 +724,15 @@ function drawWorld(L, camX, o){
     else { ctx.globalAlpha = al; ctx.fillStyle = '#bff'; ctx.fillRect(p.x - camX - p.s / 2, p.y - p.s / 2, p.s, p.s); ctx.globalAlpha = 1; }
   }
   if (o.expedition) drawDiveWorld(camX, px);
-  else if (o.hazards){
+  else if (o.hazards && L.c.id >= 6){
+    for (let x = Math.floor(camX / 125) * 125; x < camX + W; x += 125){
+      const g = L.gravityAt(x);
+      if (Math.abs(g) < 15) continue;
+      txt(g > 0 ? '↓' : '↑', x - camX, L.cAt(x), 23, 'rgba(205,192,241,.55)');
+    }
+  }
+  if (o.hazards && !o.expedition){
+    drawPulseObjects(L, camX);
     for (const pickup of L.shields ?? []){
       const x = pickup.x - camX, y = pickup.y;
       if (x < -28 || x > W + 28 || G.usedShields.has(pickup.x)) continue;
@@ -756,17 +796,17 @@ function drawDemo(){
 }
 
 /* ============ 탐험 모드 ============ */
-const EXPEDITION_KEY = 'tide-runner-expedition-v1';
+const EXPEDITION_KEY = 'orbit-runner-expedition-v1';
 const specimens = [
-  {id:'jelly', name:'보름달물해파리', latin:'Aurelia aurita', habitat:'연안의 잔잔한 수역', note:'투명한 몸으로 물결을 따라 표류합니다.'},
-  {id:'nautilus', name:'앵무조개', latin:'Nautilus pompilius', habitat:'열대 암초의 깊은 경사면', note:'나선형 껍데기의 방으로 부력을 조절합니다.'},
-  {id:'shadow', name:'심연 포식자', latin:'TIDE RUNNER · 가상 생물', habitat:'현무암 심해', note:'탈출에 성공하면 추격 기록이 도감에 등록됩니다.'}
+  {id:'stardust', name:'성간 먼지', latin:'INTERSTELLAR DUST', habitat:'성간 운무', note:'별 사이를 떠다니는 작은 입자입니다.'},
+  {id:'wormhole', name:'웜홀', latin:'WORMHOLE · 가상 항로', habitat:'왜곡된 시공간', note:'탐사 스캐너로 웜홀 입구를 찾고 다른 출구로 빠져나갑니다.'},
+  {id:'singularity', name:'블랙홀', latin:'BLACK HOLE', habitat:'강착원반 외곽', note:'강한 중력은 주변 물질과 별빛의 경로를 휘게 합니다.'}
 ];
 const specimenArt = specimens.map(entry => loadArt(entry.id));
 const skins = [
-  {id:'ivory', name:'만타', top:'#ffecd0', body:'#e5d8b6', low:'#906746', need:0},
-  {id:'reef', name:'산호', top:'#ffe0b0', body:'#d88b60', low:'#66394a', need:1},
-  {id:'abyss', name:'심연', top:'#cbd9ff', body:'#7c9dc8', low:'#263b63', need:3}
+  {id:'ivory', name:'오비터', top:'#ffecd0', body:'#e5d8b6', low:'#906746', need:0},
+  {id:'reef', name:'구리 외장', top:'#ffe0b0', body:'#d88b60', low:'#66394a', need:1},
+  {id:'abyss', name:'성운 외장', top:'#cbd9ff', body:'#7c9dc8', low:'#263b63', need:3}
 ];
 const journal = {found:[], skin:'ivory', dives:0, hidden:0, escapes:0};
 try {
@@ -789,15 +829,15 @@ function discover(id){
 const FORK = 2400;
 const SONAR_RANGE = 1150;
 const samples = [
-  {x:1150, offset:5, id:'jelly'},
-  {x:3650, offset:-6, id:'nautilus', secret:true}
+  {x:1150, offset:5, id:'stardust'},
+  {x:3650, offset:-6, id:'wormhole', secret:true}
 ];
 const escapeBoosts = [850, 1750, 2650, 3550, 4450].map((x, i) => ({x, offset:i % 2 ? 52 : -52}));
 let selectedSpecimen = 0;
 function newDive(chase){
   return {chase, route:null, revealed:false, pulse:0, cooldown:0, found:new Set(), distance:160, boost:0, message:'', notice:0};
 }
-function waterCurrent(x){
+function wormholeDrift(x){
   return 83 * (zoneBlend(x, 750, 1750) - zoneBlend(x, 3050, 4230));
 }
 function zoneBlend(x, start, end){
@@ -805,11 +845,11 @@ function zoneBlend(x, start, end){
   return amount * amount * (3 - 2 * amount);
 }
 function expeditionLevel(dive){
-  const c = {...LEVELS[dive.chase ? 2 : 0], name:dive.chase ? '심연 탈출' : '해초 협곡 탐험', en:dive.chase ? 'ABYSS ESCAPE' : 'KELP EXPEDITION', mini:[], fast:[]};
+  const c = {...LEVELS[dive.chase ? 8 : 4], name:dive.chase ? '블랙홀 탈출' : '웜홀 탐사', en:dive.chase ? 'BLACK HOLE ESCAPE' : 'WORMHOLE SURVEY', mini:[], fast:[]};
   const cAt = x => H / 2 + Math.sin(Math.max(x, 0) / 470) * (dive.chase ? 67 : 39) - (dive.route === 'secret' ? 106 * zoneBlend(x, FORK, 4950) : 0);
   const gapAt = x => dive.chase ? 250 - 45 * zoneBlend(x, 2250, 4500) : 336 - 100 * zoneBlend(x, 2650, 4700);
   const noHazard = () => false;
-  const hints = dive.chase ? [] : [{x:430,t:'해류 화살표가 흐름을 알려줘요'}];
+  const hints = dive.chase ? [] : [{x:430,t:'중력 화살표가 흐름을 알려줘요'}];
   return {c, LEN:dive.chase ? 5350 : 5650, cAt, gapAt, hints, spikes:[], saws:[], corals:[], mines:[], gates:[],
     ceilAt:x => cAt(x) - gapAt(x) / 2,
     floorAt:x => cAt(x) + gapAt(x) / 2,
@@ -833,7 +873,7 @@ function sonar(){
   dive.cooldown = 1.65;
   if (!dive.route && G.wx >= FORK - SONAR_RANGE && G.wx < FORK){
     dive.revealed = true;
-    reportDive('숨은 입구 발견 · 위쪽 표식을 통과하세요');
+    reportDive('웜홀 입구 발견 · 위쪽 표식을 통과하세요');
   } else {
     reportDive(dive.route ? '분기를 통과했습니다' : '반응 없음 · 분기에 가까워지면 다시 탐지하세요');
   }
@@ -850,7 +890,7 @@ function stepExpedition(previousX, dt){
   dive.notice = Math.max(0, dive.notice - dt);
   if (!dive.chase && !dive.route && previousX < FORK && G.wx >= FORK){
     dive.route = dive.revealed && Math.abs(G.wy - (G.L.cAt(FORK) - 88)) <= 58 ? 'secret' : 'main';
-    reportDive(dive.route === 'secret' ? '숨은 통로 진입' : '일반 통로 진입');
+    reportDive(dive.route === 'secret' ? '비밀 웜홀 진입' : '기본 항로 진입');
   }
   for (const sample of dive.chase ? escapeBoosts : samples){
     if (dive.found.has(sample.x) || (sample.secret && dive.route !== 'secret')) continue;
@@ -877,7 +917,7 @@ function drawDiveWorld(camX, px){
   ctx.save();
   if (!dive.chase){
     for (let x = Math.floor(camX / 95) * 95; x < camX + W; x += 95){
-      const flow = waterCurrent(x);
+      const flow = wormholeDrift(x);
       if (Math.abs(flow) < 12) continue;
       const y = L.cAt(x) + Math.sin(x * .05 + T * 2) * 50;
       txt(flow > 0 ? '↓' : '↑', x - camX, y, 26, 'rgba(163,224,215,.63)');
@@ -886,7 +926,7 @@ function drawDiveWorld(camX, px){
       const x = FORK - camX, y = L.cAt(FORK) - 88;
       rr(x - 29, y - 57, 58, 114, 12);
       ctx.strokeStyle = '#e6ab59'; ctx.lineWidth = 3; ctx.setLineDash([7,5]); ctx.stroke(); ctx.setLineDash([]);
-      txt('숨은 입구', x, y - 73, 19, '#ffe2a6', 'center', 800, '#000');
+      txt('웜홀 입구', x, y - 73, 19, '#ffe2a6', 'center', 800, '#000');
     }
     if (dive.pulse > 0){
       ctx.beginPath(); ctx.arc(px, G.wy, (0.85 - dive.pulse) * 610 + 12, 0, 7);
@@ -897,14 +937,14 @@ function drawDiveWorld(camX, px){
     const shadow = ctx.createRadialGradient(x, y, 4, x, y, 108);
     shadow.addColorStop(0, 'rgba(0,7,15,.97)'); shadow.addColorStop(1, 'rgba(0,7,15,0)');
     ctx.fillStyle = shadow; ctx.fillRect(x - 110, y - 110, 220, 220);
-    ctx.globalAlpha = 0.8;
-    if (specimenArt[2].naturalWidth){
-      ctx.save(); ctx.beginPath(); ctx.ellipse(x - 18, y, 89, 39, 0, 0, 7); ctx.clip();
-      coverArt(specimenArt[2], x - 113, y - 45, 190, 90); ctx.restore();
+    ctx.save();
+    ctx.translate(x - 65, y);
+    ctx.rotate(-.22);
+    for (const [rx, ry, color, width] of [[102,25,'#a25a46',5],[113,32,'#f2ad71',2],[128,39,'#975563',3]]){
+      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, -.95, .95);
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
     }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#f1be70';
-    for (const offset of [-8, 8]){ ctx.beginPath(); ctx.ellipse(x + 21, y + offset, 4, 2, 0, 0, 7); ctx.fill(); }
+    ctx.restore();
   }
   for (const sample of dive.chase ? escapeBoosts : samples){
     const x = sample.x - camX;
@@ -920,40 +960,40 @@ function drawDiveHud(){
   const dive = G.expedition;
   const cx = W / 2;
   const approach = !dive.chase && !dive.revealed && G.wx >= FORK - SONAR_RANGE && G.wx < FORK;
-  if (approach) txt('분기 접근 · 소나로 숨은 입구 탐지', cx, 79, 19, '#f4eee0', 'center', 800, '#000');
+  if (approach) txt('분기 접근 · 스캔로 웜홀 입구 탐지', cx, 79, 19, '#f4eee0', 'center', 800, '#000');
   else if (dive.notice > 0) txt(dive.message, cx, 79, 19, '#ffe2a6', 'center', 800, '#000');
   if (dive.chase){
-    txt(`추격 간격 ${Math.max(0,Math.round(dive.distance))}  ·  캡슐 ${dive.found.size}/5`, W - 17, H - 22, 19, dive.distance < 75 ? '#ffb28b' : '#f4eee0', 'right', 800, '#000');
+    txt(`안전 간격 ${Math.max(0,Math.round(dive.distance))}  ·  캡슐 ${dive.found.size}/5`, W - 17, H - 22, 19, dive.distance < 75 ? '#ffb28b' : '#f4eee0', 'right', 800, '#000');
   } else {
     const target = Math.max(54,44 / S);
-    const label = dive.cooldown > 0 ? `충전 ${dive.cooldown.toFixed(1)}초` : '소나 (E)';
+    const label = dive.cooldown > 0 ? `충전 ${dive.cooldown.toFixed(1)}초` : '스캔 (E)';
     button(W - 195, H - target - 13, 180, target, label, sonar, {ghost:dive.cooldown > 0, size:20});
   }
 }
 function drawDiveMenu(){
-  drawBackdrop(0, scene === 'hangar' ? 0 : 2);
+  drawBackdrop(0, scene === 'hangar' ? 0 : 2, scene === 'hangar' ? 1 : 8);
   const cx = W / 2;
   if (scene === 'expeditions'){
-    txt('심해 탐험', cx, 57, 42, '#f4eee0', 'center', 900);
-    button(cx - 290, 125, 276, 172, '해초 협곡 탐험', () => openExpedition(false), {size:27});
-    button(cx + 14, 125, 276, 172, '심연 탈출', () => openExpedition(true), {size:27, ghost:true});
-    txt('해류 · 소나 · 숨은 통로', cx - 152, 326, 19, '#dde6d7');
-    txt('추진 캡슐로 추격 거리 확보', cx + 152, 326, 19, '#dde6d7');
-    txt(`협곡 완주 ${journal.dives}   ·   숨은 통로 ${journal.hidden}   ·   심연 탈출 ${journal.escapes}`, cx, 395, 19, '#f4eee0');
+    txt('우주 탐사', cx, 57, 42, '#f4eee0', 'center', 900);
+    button(cx - 290, 125, 276, 172, '웜홀 탐사', () => openExpedition(false), {size:27});
+    button(cx + 14, 125, 276, 172, '블랙홀 탈출', () => openExpedition(true), {size:27, ghost:true});
+    txt('중력 · 스캔 · 비밀 웜홀', cx - 152, 326, 19, '#dde6d7');
+    txt('추진 캡슐로 안전 거리 확보', cx + 152, 326, 19, '#dde6d7');
+    txt(`웜홀 완주 ${journal.dives}   ·   비밀 웜홀 ${journal.hidden}   ·   블랙홀 탈출 ${journal.escapes}`, cx, 395, 19, '#f4eee0');
   } else if (scene === 'codex'){
     const entry = specimens[selectedSpecimen], known = journal.found.includes(entry.id);
-    txt(`해양 생물 도감  ${journal.found.length}/${specimens.length}`, cx, 50, 36, '#f4eee0', 'center', 900);
+    txt(`관측 도감  ${journal.found.length}/${specimens.length}`, cx, 50, 36, '#f4eee0', 'center', 900);
     panel(cx - 305, 89, 610, 333, 185, .89);
     if (known) coverArt(specimenArt[selectedSpecimen], cx - 282, 113, 257, 272);
     else txt('미발견', cx - 154, 249, 32, '#bacacf');
-    txt(known ? entry.name : '미확인 생물', cx + 5, 150, 27, '#f4eee0', 'left');
+    txt(known ? entry.name : '미관측 천체', cx + 5, 150, 27, '#f4eee0', 'left');
     if (known){
       txt(entry.latin, cx + 5, 190, 17, '#9bd5ce', 'left');
       txt(entry.habitat, cx + 5, 228, 17, '#f4eee0', 'left');
       wrapDiveText(entry.note, cx + 5, 268, 275);
-    } else wrapDiveText(['해초 협곡에서 관측 표식에 접근하세요.','숨은 통로에 들어가 관측 표식을 찾으세요.','심연 탈출을 완주하세요.'][selectedSpecimen], cx + 5, 207, 275);
+    } else wrapDiveText(['웜홀 주변에서 관측 표식에 접근하세요.','비밀 웜홀에 들어가 관측 표식을 찾으세요.','블랙홀 탈출을 완주하세요.'][selectedSpecimen], cx + 5, 207, 275);
     const gap = Math.max(86, touchStep());
-    specimens.forEach((item, i) => button(cx + 5 + i * gap, 344, 77, 50, journal.found.includes(item.id) ? ['해파리','앵무조개','포식자'][i] : `미발견 ${i + 1}`, () => { selectedSpecimen = i; }, {ghost:selectedSpecimen !== i, on:selectedSpecimen === i, size:15}));
+    specimens.forEach((item, i) => button(cx + 5 + i * gap, 344, 77, 50, journal.found.includes(item.id) ? ['성간 먼지','웜홀','블랙홀'][i] : `미발견 ${i + 1}`, () => { selectedSpecimen = i; }, {ghost:selectedSpecimen !== i, on:selectedSpecimen === i, size:15}));
   } else {
     txt('나의 탐험선', cx, 54, 42, '#f4eee0', 'center', 900);
     skins.forEach((skin, i) => {
@@ -963,7 +1003,7 @@ function drawDiveMenu(){
       txt(skin.name, x, 259, 25, '#f4eee0');
       if (unlocked){
         button(x - 75, 314, 150, 49, journal.skin === skin.id ? '선택됨' : '선택', () => { journal.skin = skin.id; saveJournal(); }, {ghost:journal.skin !== skin.id, on:journal.skin === skin.id, label:`${skin.name} 도색`});
-      } else txt(`생물 ${skin.need}종 발견 시 잠금 해제`, x, 337, 14, '#c1d7d4');
+      } else txt(`천체 ${skin.need}종 발견 시 잠금 해제`, x, 337, 14, '#c1d7d4');
     });
   }
   button(cx - 92, Math.max(450, 376 + touchStep()), 184, 54, '메인 메뉴', () => go(() => { scene = 'menu'; }), {ghost:true});
@@ -1042,6 +1082,7 @@ function placeStart(){
     saveRetryPoint(G.retryPoint, G.L.speedAt(G.wx));
   }
   G.shieldTime = 0; G.usedShields.clear();
+  G.pulseTime = 0; G.pulseBeam = null; G.usedCells.clear(); G.destroyed.clear();
   G.hold = G.down; G.trail = []; G.parts = []; G.newBest = false;
 }
 function respawn(waitForInput = false){
@@ -1067,7 +1108,7 @@ function win(){
   G.mode = 'win'; G.winT = 0;
   G.stars = G.practice || G.collisionRetry ? 0 : (G.attempts <= 3 ? 3 : G.attempts <= 12 ? 2 : 1);
   if (G.expedition){
-    if (G.expedition.chase){ journal.escapes++; discover('shadow'); }
+    if (G.expedition.chase){ journal.escapes++; discover('singularity'); }
     else {
       journal.dives++;
       if (G.expedition.route === 'secret') journal.hidden++;
@@ -1093,6 +1134,38 @@ function placeCp(){
 }
 function removeCp(){ if (scene === 'game' && G.practice && !G.paused && G.cps.length){ G.cps.pop(); sfx.click(); } }
 function setPause(p){ if (scene !== 'game' || (p && G.mode !== 'play')) return; if (p !== G.paused){ G.paused = p; sfx.pause(); if (!p) G.hold = G.down; } }
+function interceptorY(item, x){
+  return item.drone ? item.y + 16 * Math.sin((x - item.x) / 88) : item.y;
+}
+function isInterceptorHit(level, x, y, hb, includeDestroyed = false){
+  return (level.interceptors ?? []).some(item => (includeDestroyed || !G.destroyed.has(item.x)) &&
+    Math.hypot(item.x - x, interceptorY(item, x) - y) < item.radius + hb);
+}
+function stepPulse(level, dt){
+  G.pulseTime = Math.max(0, G.pulseTime - dt);
+  if (G.pulseBeam){ G.pulseBeam.life -= dt; if (G.pulseBeam.life <= 0) G.pulseBeam = null; }
+  for (const cell of level.pulseCells ?? []){
+    if (G.usedCells.has(cell.x) || Math.hypot(G.wx - cell.x, G.wy - cell.y) > 22) continue;
+    G.usedCells.add(cell.x); G.pulseTime = PULSE_SECONDS; sfx.cp();
+  }
+  if (!G.pulseTime || G.pulseBeam) return;
+  for (const item of level.interceptors ?? []){
+    if (item.x < G.wx + 14 || item.x > G.wx + 355 || G.destroyed.has(item.x)) continue;
+    const y = interceptorY(item, G.wx);
+    if (Math.abs(y - G.wy) > 75) continue;
+    let clear = true;
+    const steps = Math.ceil((item.x - G.wx) / 25);
+    for (let i = 1; i <= steps; i++){
+      const x = lerp(G.wx, item.x, i / steps), rayY = lerp(G.wy, y, i / steps);
+      if (rayY <= level.ceilAt(x) || rayY >= level.floorAt(x)){ clear = false; break; }
+    }
+    if (!clear) continue;
+    G.destroyed.add(item.x);
+    G.pulseBeam = {fromX:G.wx, fromY:G.wy, x:item.x, y, life:.18};
+    sfx.cp();
+    break;
+  }
+}
 function physStep(dt){
   for (const p of G.parts){ p.x += p.vx * dt; p.y += p.vy * dt; if (!p.kind) p.vy += 500 * dt; p.life -= dt; }
   G.parts = G.parts.filter(p => p.life > 0);
@@ -1102,7 +1175,10 @@ function physStep(dt){
   const v = L.speedAt(G.wx) + (G.expedition?.boost > 0 ? 105 : 0);
   G.runT += dt;
   G.wx += v * dt; G.wy += (G.hold ? -1 : 1) * v * dt;
-  if (G.expedition && !G.expedition.chase) G.wy += waterCurrent(previousX) * dt;
+  const drift = G.expedition
+    ? (G.expedition.chase ? 52 * Math.sin(previousX / 520) : wormholeDrift(previousX))
+    : L.gravityAt(previousX);
+  G.wy += drift * dt;
   const trailPoint = {x:G.wx, y:G.wy};
   G.trail.push(trailPoint); while (G.trail.length && G.trail[0].x < G.wx - 320) G.trail.shift();
   G.bubT -= dt; if (G.bubT <= 0){ G.bubT = 0.06; G.parts.push({kind:'b', x:G.wx - 10, y:G.wy + (Math.random() - .5) * 8, vx:-40 - Math.random() * 30, vy:-15 - Math.random() * 40, life:0.6, s:1.5 + Math.random() * 2}); }
@@ -1115,11 +1191,12 @@ function physStep(dt){
     G.shieldTime = SHIELD_SECONDS;
     sfx.cp();
   }
+  stepPulse(L, dt);
   const checkSafety = G.practice || G.collisionRetry;
   const obstacleHit = (!G.shieldTime || checkSafety) &&
-    (L.hitSpike(G.wx, G.wy) || L.hitSaw(G.wx, G.wy, hb) || L.hitCoral(G.wx, G.wy, hb) || L.hitMine(G.wx, G.wy, hb));
+    (L.hitSpike(G.wx, G.wy) || L.hitSaw(G.wx, G.wy, hb) || L.hitCoral(G.wx, G.wy, hb) || L.hitMine(G.wx, G.wy, hb) || isInterceptorHit(L, G.wx, G.wy, hb));
   if (!G.shieldTime && obstacleHit){ die(); return; }
-  if (checkSafety && !obstacleHit){
+  if (checkSafety && !obstacleHit && !isInterceptorHit(L, G.wx, G.wy, hb, true)){
     trailPoint.safe = true;
     if (G.collisionRetry){
       trailPoint.clearance = Math.min(G.wy - hb - L.ceilAt(G.wx), L.floorAt(G.wx) - G.wy - hb);
@@ -1151,7 +1228,7 @@ function drawHowTo(cx, cy){
 }
 function legend(cx, y){
   ctx.beginPath(); ctx.moveTo(cx - 190, y + 9); ctx.lineTo(cx - 174, y + 9); ctx.lineTo(cx - 182, y - 10); ctx.closePath(); ctx.fillStyle = '#ff3b52'; ctx.fill();
-  txt('벽 · 가시 · 톱날에 닿으면 실패', cx - 160, y, 16, '#e8fbff', 'left', 600);
+  txt('암벽 · 파편 · 절단기에 닿으면 실패', cx - 160, y, 16, '#e8fbff', 'left', 600);
 }
 function drawMenu(){
   const narrow = W < 820;
@@ -1166,10 +1243,10 @@ function drawMenu(){
   ctx.font = `700 75px ${HEADING_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const rowGap = Math.max(0, touchStep() - 54);
   const start = 248 - rowGap * 1.5;
-  ctx.fillStyle = '#f4eee0'; ctx.fillText('TIDE', x, start - 125); ctx.fillText('RUNNER', x, start - 51);
-  button(x - 134, start, 268, 56, '잠수 시작', () => go(() => { scene = 'levels'; }), {size:24});
-  button(x - 134, start + 65 + rowGap, 268, 53, '심해 탐험', () => go(() => { scene = 'expeditions'; }), {ghost:true, size:21});
-  button(x - 134, start + 127 + rowGap * 2, 130, 48, '생물 도감', () => go(() => { scene = 'codex'; }), {ghost:true, size:18});
+  ctx.fillStyle = '#f4eee0'; ctx.fillText('ORBIT', x, start - 125); ctx.fillText('RUNNER', x, start - 51);
+  button(x - 134, start, 268, 56, '발사 시작', () => go(() => { scene = 'levels'; }), {size:24});
+  button(x - 134, start + 65 + rowGap, 268, 53, '우주 탐사', () => go(() => { scene = 'expeditions'; }), {ghost:true, size:21});
+  button(x - 134, start + 127 + rowGap * 2, 130, 48, '관측 도감', () => go(() => { scene = 'codex'; }), {ghost:true, size:18});
   button(x + 4, start + 127 + rowGap * 2, 130, 48, '나의 탐험선', () => go(() => { scene = 'hangar'; }), {ghost:true, size:17});
   button(x - 134, start + 182 + rowGap * 3, 130, 46, '설정', () => go(() => { scene = 'settings'; }), {ghost:true, size:16});
   button(x + 4, start + 182 + rowGap * 3, 130, 46, '도움말', () => go(() => { scene = 'help'; }), {ghost:true, size:16});
@@ -1180,7 +1257,8 @@ function drawLevels(){
   heading(`스테이지 선택 · 총 ${LEVELS.length}개`, cx, 42, 32);
   const cw = 220, ch = 277, gap = 16, tw = cw * 3 + gap * 2;
   const touch = matchMedia('(pointer: coarse)').matches;
-  txt(touch ? '‹  카드를 좌우로 밀기  ›' : '‹  좌우로 끌거나 방향키로 이동  ›', cx, 75, 21, '#c8e2dc', 'center', 700);
+  const sector = ['행성 궤도', '웜홀 항로', '블랙홀 접근'][levelPage];
+  txt(`${sector} · ${touch ? '좌우로 밀기' : '드래그 또는 방향키'}`, cx, 75, 21, '#c8e2dc', 'center', 700);
   const first = levelPage * LEVEL_PAGE_SIZE;
   const slideOffset = stageSlideOffset();
   LEVELS.slice(first, first + LEVEL_PAGE_SIZE).forEach((lv, slot) => {
@@ -1257,7 +1335,7 @@ function drawHelp(){
   const cx = W / 2; drawDemo(); ctx.fillStyle = 'rgba(2,21,34,.75)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
   panel(cx - 340, 12, 680, 504);
   txt('도움말', cx, 46, 32, '#fff', 'center', 800, '#3cf'); drawHowTo(cx, 76);
-  const L = ['누르고 있으면 위로 ▲, 떼면 아래로 ▼ — 항상 45° 대각선으로 이동해요', '벽에 닿지 않게 통로 가운데를 따라가세요', '빨간 가시와 회전 톱날에 닿으면 실패해요', '분홍 문 = 미니 웨이브(작고 좁아져요) · 노란 문 = 고속 구간', '연습 모드: 체크포인트에서 부활 (Z 놓기 · X 삭제)'];
+  const L = ['누르고 있으면 위로 ▲, 떼면 아래로 ▼ — 항상 45° 대각선으로 이동해요', '벽에 닿지 않게 통로 가운데를 따라가세요', '뾰족한 파편와 회전 절단기에 닿으면 실패해요', '보라색 관문 = 미니 웨이브(작고 좁아져요) · 주황색 관문 = 워프 구간', '연습 모드: 체크포인트에서 부활 (Z 놓기 · X 삭제)'];
   L.forEach((l, i) => txt(l, cx, 222 + i * 32, 16, '#e8fbff', 'center', 600));
   txt('조작: 화면 터치 · 마우스 · 스페이스/↑/W · Esc 일시정지 · M 소리', cx, 398, 14, '#9fe9f5', 'center', 600);
   button(cx - 120, 428, 240, 48, '← 뒤로', () => go(() => { scene = 'menu'; }), {ghost:true, size:18});
@@ -1358,6 +1436,9 @@ function drawGame(){
       button(16, H - 56, 150, 40, `자동 ${G.auto ? '켜짐' : '꺼짐'} (A)`, () => { G.auto = !G.auto; }, {ghost:!G.auto, hue:140, size:14, r:10});
     }
   }
+  if (G.mode === 'play' && !G.paused && G.pulseTime > 0){
+    txt(`펄스포 ${G.pulseTime.toFixed(1)}초`, W - 16, 88, 19, '#ffe2a6', 'right', 800, '#000');
+  }
   if (G.mode === 'play' && G.shieldTime > 0){
     txt(`보호막 ${G.shieldTime.toFixed(1)}초 · 벽 주의`, 16, 118, 19, '#b2f6eb', 'left', 800, '#000');
   }
@@ -1367,7 +1448,7 @@ function drawGame(){
   }
   if (G.mode === 'play' && !G.paused){ txt(G.hold ? '▲' : '▼', 36, H - 28, 22, G.hold ? '#7ff3ff' : '#ffb3bd', 'center', 800); }
   if (G.mode === 'dead' && G.expedition?.chase && G.expedition.distance <= 28){
-    txt('포식자에게 따라잡혔어요', cx, H / 2 - 64, 28, '#ffb28b', 'center', 900, '#000');
+    txt('강착원반에 휩쓸렸어요', cx, H / 2 - 64, 28, '#ffb28b', 'center', 900, '#000');
   }
   if (G.mode === 'dead' && G.collisionRetry) txt('안전한 지점으로 돌아가는 중', cx, H / 2 - 20, 30, '#ffe2a6', 'center', 900, '#000');
   if (G.mode === 'dead' && !G.practice && !G.collisionRetry){ txt(`${Math.floor(G.lastPct)}%`, cx, H / 2 - 20, 64, '#fff', 'center', 900, '#f45'); if (G.newBest) txt('NEW BEST!', cx, H / 2 + 34, 26, '#ffd84a', 'center', 900, '#fa0'); }
@@ -1388,15 +1469,15 @@ function drawGame(){
     if (G.expedition){
       txt('누르면 상승 · 떼면 하강', cx, 158, 22, '#f4eee0');
       if (G.expedition.chase){
-        txt('포식자가 따라옵니다. 추진 캡슐을 지나면 속도가 붙어요.', cx, 213, 17, '#d1e2e4');
-        txt('캡슐을 회수해 추격 간격을 확보하세요.', cx, 255, 18, '#e6ab59');
+        txt('강착원반이 가까워집니다. 추진 캡슐로 빠져나가세요.', cx, 213, 17, '#d1e2e4');
+        txt('캡슐을 회수해 안전 간격을 확보하세요.', cx, 255, 18, '#e6ab59');
       } else {
-        txt('물속 화살표가 해류 방향을 보여줘요.', cx, 205, 18, '#d1e2e4');
-        txt('분기 근처에서 소나 버튼이나 E로 숨은 입구를 탐지하세요.', cx, 249, 16, '#e6ab59');
+        txt('화살표가 중력 방향을 보여줘요.', cx, 205, 18, '#d1e2e4');
+        txt('분기 근처에서 스캔 버튼이나 E로 웜홀 입구를 탐지하세요.', cx, 249, 16, '#e6ab59');
         txt('관측 표식을 지나면 도감에 기록돼요.', cx, 291, 17, '#d1e2e4');
       }
     } else { drawHowTo(cx, 132); legend(cx, 290); }
-    if (c.mini.length || c.fast.length) txt('분홍 문 = 미니 · 노란 문 = 고속', cx, 322, 16, '#e8fbff', 'center', 600);
+    if (c.mini.length || c.fast.length) txt('보라색 관문 = 미니 · 주황색 관문 = 고속', cx, 322, 16, '#e8fbff', 'center', 600);
     if (G.collisionRetry) txt('충돌 후 더 안전한 지점에서 다시 눌러 시작', cx, 344, 15, '#ffe2a6', 'center', 700);
     if (G.practice) txt('연습 모드 · 자동 체크포인트 · 연습 기록 저장', cx, 344, 15, '#9dffb0', 'center', 700);
     button(cx - 126, 395, 252, 50, '화면을 눌러 시작', () => { startRun(); cv.focus({preventScroll:true}); }, {size:21, ghost:true});
@@ -1427,7 +1508,7 @@ function drawGame(){
     heading(G.collisionRetry ? '재시작 모드 클리어' : G.practice ? '연습 클리어' : '탐사 완료', cx, 108, 40, 'center', 340);
     if (G.expedition){
       const dive = G.expedition;
-      const result = dive.chase ? `심연 탈출 성공 · 캡슐 ${dive.found.size}/5` : `${dive.route === 'secret' ? '숨은 통로' : '일반 통로'} · 생물 관측 ${dive.found.size}종`;
+      const result = dive.chase ? `블랙홀 탈출 성공 · 캡슐 ${dive.found.size}/5` : `${dive.route === 'secret' ? '비밀 웜홀' : '일반 통로'} · 천체 관측 ${dive.found.size}종`;
       txt(result, cx, 175, 24, '#ffe2a6');
     }
     const sc = G.stars; for (let i = 0; !G.expedition && i < 3; i++){ const on = i < sc && G.winT > 0.3 + i * 0.25; txt(on ? '★' : '☆', cx + (i - 1) * 62, 170, on ? 58 : 50, on ? '#ffd84a' : 'rgba(255,255,255,.35)', 'center', 900, on ? '#fa0' : null); }
@@ -1444,7 +1525,7 @@ function drawGame(){
     button(cx - 190, 282, 380, actionHeight, hasNext ? '다음 스테이지 ▶' : '다시 도전',
       hasNext ? () => openGame(G.lv + 1) : replay, {size:21, console:true});
     if (hasNext) button(cx - 190, 391, 183, actionHeight, '다시 도전', replay, {ghost:true, size:18, console:true});
-    else if (G.expedition) button(cx - 190, 391, 183, actionHeight, '해양 생물 도감', () => go(() => { scene = 'codex'; }), {ghost:true, size:17, console:true});
+    else if (G.expedition) button(cx - 190, 391, 183, actionHeight, '관측 도감', () => go(() => { scene = 'codex'; }), {ghost:true, size:17, console:true});
     button(hasNext || G.expedition ? cx + 7 : cx - 190, 391, hasNext || G.expedition ? 183 : 380,
       actionHeight, G.expedition ? '탐험 선택' : '스테이지 선택', back, {ghost:true, size:18, console:true});
     ctx.globalAlpha = 1;
