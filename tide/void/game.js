@@ -670,6 +670,7 @@ function start(n, endless = false) {
   mode = "play";
   menu.hidden = true;
   hud.hidden = false;
+  finale = impact = beat = nextNote = 0;
   run = score = kills = fire = dodge = grace = until = tx = ty = 0;
   energy = 50;
   slots = [0, null];
@@ -726,6 +727,7 @@ function pauseMenu() {
   mode = "pause";
   screen(
     "<h2>일시정지</h2>" +
+      btn(save.musicOff ? "음악 켜기" : "음악 끄기", "musicSwitch()") +
       btn(save.muted ? "소리 켜기" : "소리 끄기", "soundSwitch()") +
       btn("계속", "resume()", "primary") +
       btn("아이템 · 도감", "guide()") +
@@ -803,7 +805,7 @@ function collect(i) {
   score += 50;
 }
 function use(i) {
-  if (mode !== "play") return;
+  if (mode !== "play" || finale) return;
   if (i < 2) {
     if (slots[i] != null) {
       activate(slots[i]);
@@ -834,22 +836,114 @@ function spawn(kind, x, y, z, r, label) {
   objects.push(o);
   return o;
 }
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let impact = 0,
+  finale = 0,
+  beat = 0,
+  nextNote = 0;
+const amber = flare.clone();
+amber.color.set(0xffbb66);
 function burst(p, c, size) {
-  let o = spawn("fx", p.x, p.y, p.z, size);
-  part(o.m, ring, c, 0, 0, 0, 1, 1, 1, true);
-  for (let j = 0; j < 7; j++)
-    part(
+  const o = spawn("fx", p.x, p.y, p.z, size);
+  o.wave = part(o.m, ring, c, 0, 0, 0, 0.01, 0.01, 0.01, true);
+  o.light = glow(
+    o.m,
+    0,
+    0,
+    0.1,
+    1,
+    c === ice ? flare : c === red ? plasma : amber,
+  );
+  o.fragments = [];
+  const count = reduceMotion.matches ? 5 : size > 4 ? 24 : 10;
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.4,
+      v = 0.55 + Math.random() * 0.7;
+    const bit = part(
       o.m,
       diamond,
-      c,
-      Math.cos((j * 6.28) / 7) * 0.8,
-      Math.sin((j * 6.28) / 7) * 0.8,
-      Math.random() - 0.5,
-      0.07,
-      0.07,
-      0.07,
+      i % 3 ? c : white,
+      0,
+      0,
+      0,
+      0.01,
+      0.01,
+      0.01,
       true,
     );
+    bit.rotation.z = a;
+    o.fragments.push({
+      bit,
+      v,
+      dir: new T.Vector3(Math.cos(a), Math.sin(a), Math.sin(i * 7) * 0.4),
+    });
+  }
+  impact = Math.max(impact, size > 4 ? 0.18 : 0.045);
+  animateBurst(o);
+}
+function animateBurst(o) {
+  const t = Math.min(1, o.age / (o.r > 4 ? 0.88 : 0.52)),
+    r = o.r;
+  const radius = r * (1 - (1 - t) ** 3);
+  o.wave.visible = t < 0.55;
+  o.wave.scale.set(radius, radius, 0.1);
+  o.light.scale.setScalar(Math.min(9, r * 2.4) * (1 - t) ** 4);
+  for (const { bit, v, dir } of o.fragments) {
+    bit.position.copy(dir).multiplyScalar(v * r * Math.sqrt(t));
+    const s = Math.min(r, 5) * 0.045 * (1 - t);
+    bit.scale.set(s * 3, s, s);
+  }
+  o.dead = t >= 1;
+}
+function victory(dt) {
+  const prev = finale;
+  finale += dt;
+  for (const o of objects) {
+    if (o.kind === "fx") {
+      o.age += dt;
+      animateBurst(o);
+      o.m.visible = !o.dead;
+    } else {
+      o.m.visible = false;
+      if (o.label) o.label.hidden = true;
+    }
+  }
+  for (const [time, x, y] of [
+    [0.12, -2, 1],
+    [0.29, 2, -1],
+    [0.48, 0, 0],
+  ]) {
+    if (prev < time && finale >= time) {
+      burst(
+        boss.p.clone().add(new T.Vector3(x, y, 0)),
+        time === 0.48 ? ice : gold,
+        time === 0.48 ? 8 : 3,
+      );
+      tone(135, 32, 0.42);
+    }
+  }
+  if (finale >= 1.45) finish(true);
+}
+function music() {
+  if (
+    mode !== "play" ||
+    save.muted ||
+    save.musicOff ||
+    audio?.state !== "running" ||
+    audio.currentTime < nextNote
+  )
+    return;
+  const step = beat++ % 32;
+  const base = [55, 41.203, 65.406, 48.999][Math.floor(step / 8)];
+  if (step % 4 === 0) tone(base, base, 0.82, 0.048, "triangle");
+  const pitch = base * [4, 6, 8, 12, 9, 8, 6, 8][step % 8];
+  if (boss || step % 2 === 0) tone(pitch, pitch, 0.32, 0.016);
+  nextNote = audio.currentTime + (boss?.dead ? 0.34 : boss ? 0.19 : 0.26);
+}
+function musicSwitch() {
+  save.musicOff = !save.musicOff;
+  persist();
+  pauseMenu();
 }
 const rnd = (n) => (Math.random() * 2 - 1) * n;
 function enemy(t) {
@@ -954,7 +1048,8 @@ function autoFire() {
 function damage(o) {
   if (o.touched || grace > 0 || timers[0] || (timers[5] && o.kind !== "bolt"))
     return;
-  tone(170, 38, 0.32);
+  tone(170, 38, 0.32, 0.08, "triangle");
+  impact = 0.15;
   o.touched = true;
   hp--;
   grace = 1.35;
@@ -963,6 +1058,7 @@ function damage(o) {
 }
 const clamp = (x, n) => Math.max(-n, Math.min(n, x));
 function update(dt) {
+  if (finale) return victory(dt);
   dust.position.z = (dust.position.z + dt * 8) % 45;
   run += dt;
   fire -= dt;
@@ -1028,8 +1124,7 @@ function update(dt) {
     o.age += dt;
     switch (o.kind) {
       case "fx":
-        m.scale.setScalar(0.01 + o.r * o.age * 3);
-        o.dead = o.age > 0.32;
+        animateBurst(o);
         break;
       case "beam": {
         let t = o.target;
@@ -1123,8 +1218,14 @@ function update(dt) {
     return !o.dead;
   });
   if (hp <= 0) return finish(false);
-  if (!infinite && (boss?.dead || (level % 3 !== 2 && run >= 40)))
-    return finish(true);
+  if (boss?.dead) {
+    finale = 0.001;
+    $("boss").hidden = $("mark").hidden = true;
+    $("info").textContent = bosses[boss.rank] + " 격파";
+    $("status").textContent = names[level] + "　" + score;
+    return;
+  }
+  if (!infinite && level % 3 !== 2 && run >= 40) return finish(true);
   if (infinite && Math.floor(run) > Math.floor(run - dt)) score += 10;
   let danger = objects.find(
     (o) =>
@@ -1187,7 +1288,8 @@ function update(dt) {
   });
 }
 home();
-let previous = performance.now();
+let previous = performance.now(),
+  lastRender = previous;
 function loop(now) {
   let dt = Math.min(0.1, (now - previous) / 1000);
   previous = now;
@@ -1223,20 +1325,31 @@ function loop(now) {
   }
   if (mode === "play" || mode === "home") dust.rotation.y = clock * 0.014;
   jets.forEach((a) => a.scale.setScalar(1 + 0.09 * Math.sin(clock * 29)));
+  music();
+  impact = Math.max(0, impact - (0.65 * (now - lastRender)) / 1000);
+  lastRender = now;
+  if (mode === "play" && !reduceMotion.matches) {
+    cam.position.x = impact * Math.sin(clock * 105);
+    cam.rotation.z = impact * 0.024 * Math.cos(clock * 97);
+  }
   renderer.render(scene, cam);
+  cam.position.x = cam.rotation.z = 0;
+  cam.updateMatrixWorld();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
 let audio;
-function tone(freq, end, duration) {
+function tone(freq, end, duration, volume = 0.04, type = "sine") {
   if (save.muted || !audio || audio.state !== "running") return;
   const osc = audio.createOscillator(),
     gain = audio.createGain(),
     now = audio.currentTime;
   osc.frequency.setValueAtTime(freq, now);
   osc.frequency.exponentialRampToValueAtTime(end, now + duration);
-  gain.gain.setValueAtTime(0.04, now);
+  osc.type = type;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(volume, now + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
   osc.connect(gain).connect(audio.destination);
   osc.start();
