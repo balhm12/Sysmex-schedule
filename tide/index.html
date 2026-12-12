@@ -63,8 +63,26 @@ const LEVELS = [
   {id:7, art:2, name:'빛 없는 골짜기', en:'LIGHTLESS TRENCH', diff:5, hue:257, len:43000, gap0:304, gap1:136, spd0:550, spd1:810, segMin:67, segVar:149, shortP:0.19, spikeFrom:1800, spikeGap:[196,179], spikeMax:4, saws:true, sawTo:.95, sawStep:[226,165], sawMin:132, coral:[2320,685], mines:[3100,1220], mover:.40, mini:[[.23,.32],[.5,.6],[.76,.85]], fast:[[.35,.45],[.64,.73],[.88,.97]], bpm:164, scale:[0,1,4,5,7,8]},
   {id:8, art:2, name:'심연의 끝', en:'ABYSSAL EDGE', diff:5, hue:280, len:46000, gap0:298, gap1:128, spd0:570, spd1:835, segMin:64, segVar:144, shortP:0.21, spikeFrom:1720, spikeGap:[182,172], spikeMax:4, saws:true, sawTo:.98, sawStep:[212,159], sawMin:128, coral:[2200,640], mines:[2800,1080], mover:.47, mini:[[.19,.28],[.43,.52],[.69,.78]], fast:[[.31,.39],[.56,.66],[.81,.94]], bpm:170, scale:[0,1,4,5,7,8]}
 ];
+const SHIELD_SECONDS = 3.5;
 const LEVEL_PAGE_SIZE = 3;
-let levelPage = 0;
+const LEVEL_PAGE_COUNT = Math.ceil(LEVELS.length / LEVEL_PAGE_SIZE);
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let levelPage = 0, levelSwipe = null, levelSlide = null, ignoreStageClickUntil = 0;
+
+function changeLevelPage(offset, animate = false){
+  levelPage = (levelPage + offset + LEVEL_PAGE_COUNT) % LEVEL_PAGE_COUNT;
+  levelSlide = animate && !reducedMotion.matches ? {offset, start:performance.now()} : null;
+}
+
+function stageSlideOffset(){
+  if (reducedMotion.matches) return 0;
+  if (levelSwipe && Math.abs(levelSwipe.dx) > Math.abs(levelSwipe.dy) * 1.3){
+    return clamp(levelSwipe.dx / S, -80, 80);
+  }
+  if (!levelSlide) return 0;
+  const remaining = Math.max(0, 1 - (performance.now() - levelSlide.start) / 185);
+  return levelSlide.offset * 85 * remaining ** 3;
+}
 const artIndex = level => level.art ?? level.id;
 const emptyStageRecords = () => Array(LEVELS.length).fill(0);
 for (const [key, max] of [['best',100], ['pbest',100], ['retryBest',100], ['clears',Infinity], ['stars',3]]){
@@ -196,14 +214,25 @@ function buildLevel(c){
     }
     return false;
   };
-  return {c, LEN, pts, spikes, saws, corals, mines, sawY, coralD, hitCoral, hitMine, gates, hints, gapAt, cAt, ceilAt, floorAt, speedAt, zoneF, hitSpike, hitSaw};
+  const hazards = [...spikes, ...saws, ...corals, ...mines];
+  const shields = [];
+  for (const fraction of [.22, .50, .78]){
+    const start = Math.round(LEN * fraction);
+    for (let x = start; x < start + 1600 && x < LEN - 400; x += 35){
+      if (hazards.some(hazard => Math.abs(hazard.x - x) < 86) || gates.some(gate => Math.abs(gate.x - x) < 130)) continue;
+      shields.push({x, y:cAt(x)});
+      break;
+    }
+  }
+  if (c.id === 0 && shields.length) hints.push({x:shields[0].x - 300, t:'보호막을 얻으면 잠시 장애물을 통과해요'});
+  return {c, LEN, pts, spikes, saws, corals, mines, shields, sawY, coralD, hitCoral, hitMine, gates, hints, gapAt, cAt, ceilAt, floorAt, speedAt, zoneF, hitSpike, hitSaw};
 }
 
 /* ============ 전역 상태 ============ */
 let scene = 'menu';           // menu | levels | settings | help | game
 let T = 0, wantPractice = false, wantCollisionRetry = false, resetArm = 0, muted = false;
 const canVib = typeof navigator.vibrate === 'function';
-const G = {L:null, lv:0, practice:false, mode:'ready', paused:false, wx:0, wy:H/2, hold:false, down:false, attempts:1, deadT:0, flash:0, shake:0,
+const G = {shieldTime:0, usedShields:new Set(), L:null, lv:0, practice:false, mode:'ready', paused:false, wx:0, wy:H/2, hold:false, down:false, attempts:1, deadT:0, flash:0, shake:0,
            trail:[], parts:[], conf:[], cps:[], auto:true, nextCp:2500, runT:0, lastPct:0, newBest:false, stars:0, winT:0, bubT:0, dieT:0};
 const D = {x:0, y:H/2, hold:false, trail:[]};     // 메뉴 배경 자동 시연
 let ui = [], mouse = {x:-1, y:-1, down:false}, trans = null;
@@ -601,7 +630,34 @@ function drawWorld(L, camX, o){
     else { ctx.globalAlpha = al; ctx.fillStyle = '#bff'; ctx.fillRect(p.x - camX - p.s / 2, p.y - p.s / 2, p.s, p.s); ctx.globalAlpha = 1; }
   }
   if (o.expedition) drawDiveWorld(camX, px);
-  if (o.showPlayer) drawSub(px, o.py, o.hold, 1 - 0.4 * (o.mini || 0));
+  else if (o.hazards){
+    for (const pickup of L.shields ?? []){
+      const x = pickup.x - camX, y = pickup.y;
+      if (x < -28 || x > W + 28 || G.usedShields.has(pickup.x)) continue;
+      ctx.beginPath(); ctx.arc(x, y, 17 + Math.sin(T * 5) * 2, 0, 2 * Math.PI);
+      ctx.fillStyle = 'rgba(9,79,78,.9)'; ctx.fill();
+      ctx.strokeStyle = '#94eee0'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y - 10); ctx.lineTo(x + 8, y - 6);
+      ctx.lineTo(x + 7, y + 3); ctx.quadraticCurveTo(x + 5, y + 7, x, y + 11);
+      ctx.quadraticCurveTo(x - 5, y + 7, x - 7, y + 3); ctx.lineTo(x - 8, y - 6);
+      ctx.closePath(); ctx.fillStyle = '#c0fff0'; ctx.fill();
+    }
+  }
+  if (o.showPlayer){
+    const size = 1 - .4 * (o.mini || 0);
+    if (o.shieldTime > 0){
+      const radius = (23 + Math.sin(T * 7) * 2) * size;
+      ctx.save();
+      ctx.globalAlpha = o.shieldTime < .7 ? .35 + o.shieldTime * .74 : .87;
+      ctx.beginPath(); ctx.arc(px, o.py, radius, 0, 2 * Math.PI);
+      ctx.fillStyle = 'rgba(113,236,220,.16)'; ctx.fill();
+      ctx.strokeStyle = '#b2f6eb'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(px, o.py, radius + 4, T * 2, T * 2 + 1.3);
+      ctx.strokeStyle = '#68d5cb'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.restore();
+    }
+    drawSub(px, o.py, o.hold, size);
+  }
 }
 function vignette(){
   const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.55, W / 2, H / 2, Math.max(W, H) * 0.85);
@@ -854,11 +910,11 @@ function wrapDiveText(text, x, y, width){
 
 /* ============ 게임 로직 ============ */
 const tri = u => { const f = u - Math.floor(u); return f < .5 ? f * 4 - 1 : 3 - f * 4; };
-function go(fn){ if (trans) return; clearAscent(); trans = {a:0, ph:0, fn}; }
+function go(fn){ if (trans) return; levelSwipe = null; clearAscent(); trans = {a:0, ph:0, fn}; }
 function openGame(lv){
   go(() => {
     G.expedition = null;
-    levelPage = Math.floor(lv / LEVEL_PAGE_SIZE);
+    levelPage = Math.floor(lv / LEVEL_PAGE_SIZE); levelSlide = null;
     G.lv = lv; G.L = getLevel(lv); G.practice = wantPractice; G.collisionRetry = wantCollisionRetry; G.retryPoint = null; G.attempts = 1; G.cps = []; G.runT = 0; G.paused = false;
     placeStart(); G.mode = 'ready'; scene = 'game'; beatReset();
   });
@@ -872,6 +928,7 @@ function placeStart(){
   const c = G.collisionRetry ? G.retryPoint : G.practice ? G.cps.at(-1) : null;
   if (c){ G.wx = c.x; G.wy = c.y; } else { G.wx = 0; G.wy = H / 2; G.nextCp = 2500; }
   if (G.collisionRetry) G.retryPoint ??= {x:G.wx, y:G.wy};
+  G.shieldTime = 0; G.usedShields.clear();
   G.hold = G.down; G.trail = []; G.parts = []; G.newBest = false;
 }
 function respawn(){ placeStart(); G.mode = 'play'; beatReset(); }
@@ -928,7 +985,15 @@ function physStep(dt){
   G.trail.push({x:G.wx, y:G.wy}); while (G.trail.length && G.trail[0].x < G.wx - 320) G.trail.shift();
   G.bubT -= dt; if (G.bubT <= 0){ G.bubT = 0.06; G.parts.push({kind:'b', x:G.wx - 10, y:G.wy + (Math.random() - .5) * 8, vx:-40 - Math.random() * 30, vy:-15 - Math.random() * 40, life:0.6, s:1.5 + Math.random() * 2}); }
   const hb = 5 - 2 * L.zoneF(L.c.mini, G.wx, 150);
-  if (G.wy - hb < L.ceilAt(G.wx) || G.wy + hb > L.floorAt(G.wx) || L.hitSpike(G.wx, G.wy) || L.hitSaw(G.wx, G.wy, hb) || L.hitCoral(G.wx, G.wy, hb) || L.hitMine(G.wx, G.wy, hb)){ die(); return; }
+  if (G.wy - hb < L.ceilAt(G.wx) || G.wy + hb > L.floorAt(G.wx)){ die(); return; }
+  G.shieldTime = Math.max(0, G.shieldTime - dt);
+  for (const pickup of L.shields ?? []){
+    if (G.usedShields.has(pickup.x) || Math.hypot(G.wx - pickup.x, G.wy - pickup.y) > 22) continue;
+    G.usedShields.add(pickup.x);
+    G.shieldTime = SHIELD_SECONDS;
+    sfx.cp();
+  }
+  if (!G.shieldTime && (L.hitSpike(G.wx, G.wy) || L.hitSaw(G.wx, G.wy, hb) || L.hitCoral(G.wx, G.wy, hb) || L.hitMine(G.wx, G.wy, hb))){ die(); return; }
   if (G.practice && G.auto && G.wx >= G.nextCp){
     if (!G.cps.length || G.cps[G.cps.length - 1].x < G.wx - 300) G.cps.push({x:G.wx - 150, y:L.cAt(G.wx - 150)});
     G.nextCp = G.wx + 2500;
@@ -979,13 +1044,14 @@ function drawLevels(){
   const cx = W / 2; drawBackdrop(0, 0); ctx.fillStyle = 'rgba(4,21,27,.56)'; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
   txt(`스테이지 선택 · 총 ${LEVELS.length}개`, cx, 48, 32, '#f4eee0', 'center', 800);
   const cw = 220, ch = 294, gap = 16, tw = cw * 3 + gap * 2;
-  const pageCount = Math.ceil(LEVELS.length / LEVEL_PAGE_SIZE);
+  if (matchMedia('(pointer: coarse)').matches) txt('좌우로 밀어 스테이지 보기', cx, 76, 15, '#c8e2dc');
   const first = levelPage * LEVEL_PAGE_SIZE;
+  const slideOffset = stageSlideOffset();
   LEVELS.slice(first, first + LEVEL_PAGE_SIZE).forEach((lv, slot) => {
     const i = first + slot;
     const x = cx - tw / 2 + slot * (cw + gap), y = 92, hov = mouse.x >= x && mouse.x <= x + cw && mouse.y >= y && mouse.y <= y + ch;
     registerButton(x, y, cw, ch, lv.name, () => openGame(i));
-    ctx.save(); ctx.translate(x + cw / 2, y + ch / 2); const sc = hov ? (mouse.down ? 0.97 : 1.03) : 1; ctx.scale(sc, sc);
+    ctx.save(); ctx.translate(x + cw / 2 + slideOffset, y + ch / 2); const sc = hov ? (mouse.down ? 0.97 : 1.03) : 1; ctx.scale(sc, sc);
     rr(-cw / 2, -ch / 2, cw, ch, 12);
     ctx.fillStyle = '#0c2b33'; ctx.fill();
     ctx.save(); ctx.clip();
@@ -1010,12 +1076,12 @@ function drawLevels(){
   });
   const pageWidth = 100;
   const pageButtonHeight = Math.max(60, 44 / S);
-  const pageFor = offset => (levelPage + offset + pageCount) % pageCount;
+  const pageFor = offset => (levelPage + offset + LEVEL_PAGE_COUNT) % LEVEL_PAGE_COUNT;
   const pageRange = page => `${page * LEVEL_PAGE_SIZE + 1}–${Math.min((page + 1) * LEVEL_PAGE_SIZE, LEVELS.length)}번`;
   for (const [offset, x] of [[-1, cx - 339], [1, cx - 229]]){
     const target = pageFor(offset);
     const range = pageRange(target);
-    button(x, 390, pageWidth, pageButtonHeight, range, () => { levelPage = target; },
+    button(x, 390, pageWidth, pageButtonHeight, range, () => changeLevelPage(offset),
       {ghost:true, size:18, label:`${range} 스테이지 보기`});
   }
   button(cx - 119, 390, 145, pageButtonHeight, wantPractice ? '연습 모드: 켜짐' : '연습 모드: 꺼짐', () => {
@@ -1075,7 +1141,7 @@ function drawGame(){
   const L = G.L, c = L.c, cx = W / 2, px = W * 0.28, camX = G.wx - px, prog = clamp(G.wx / L.LEN, 0, 1), pul = pulse();
   ctx.save();
   if (G.shake > 0){ const m = 14 * G.shake / 0.25; ctx.translate((Math.random() - .5) * m, (Math.random() - .5) * m); }
-  drawWorld(L, camX, {expedition:G.expedition, hue:c.hue + prog * 14, pul, hazards:true, hints:L.hints, cps:G.practice ? G.cps : null, trail:G.trail, parts:G.parts, px, py:G.wy, hold:G.hold, showPlayer:G.mode === 'play', mini:L.zoneF(c.mini, G.wx, 150)});
+  drawWorld(L, camX, {expedition:G.expedition, hue:c.hue + prog * 14, pul, hazards:true, hints:L.hints, cps:G.practice ? G.cps : null, trail:G.trail, parts:G.parts, px, py:G.wy, hold:G.hold, showPlayer:G.mode === 'play', shieldTime:G.shieldTime, mini:L.zoneF(c.mini, G.wx, 150)});
   ctx.restore();
   vignette();
   if (G.flash > 0){ ctx.fillStyle = `rgba(255,60,80,${G.flash})`; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40); }
@@ -1092,6 +1158,9 @@ function drawGame(){
       button(W - 262, H - 56, 132, 40, '◆ 놓기 (Z)', placeCp, {hue:140, size:14, r:10}); button(W - 122, H - 56, 106, 40, '✕ 삭제 (X)', removeCp, {ghost:true, size:14, r:10});
       button(16, H - 56, 150, 40, `자동 ${G.auto ? '켜짐' : '꺼짐'} (A)`, () => { G.auto = !G.auto; }, {ghost:!G.auto, hue:140, size:14, r:10});
     }
+  }
+  if (G.mode === 'play' && G.shieldTime > 0){
+    txt(`보호막 ${G.shieldTime.toFixed(1)}초 · 벽 주의`, 16, 118, 19, '#b2f6eb', 'left', 800, '#000');
   }
   if (G.mode === 'play' && !G.paused && G.expedition) drawDiveHud();
   if (G.mode === 'play' && !G.paused){ txt(G.hold ? '▲' : '▼', 36, H - 28, 22, G.hold ? '#7ff3ff' : '#ffb3bd', 'center', 800); }
@@ -1152,6 +1221,34 @@ function drawGame(){
 }
 
 /* ============ 입력 ============ */
+addEventListener('pointerdown', e => {
+  if (scene !== 'levels' || trans || e.pointerType !== 'touch' || !e.isPrimary) return;
+  ignoreStageClickUntil = 0;
+  levelSlide = null;
+  levelSwipe = {id:e.pointerId, x:e.clientX, y:e.clientY, dx:0, dy:0, moved:false};
+}, {capture:true});
+addEventListener('pointermove', e => {
+  if (levelSwipe?.id !== e.pointerId) return;
+  levelSwipe.dx = e.clientX - levelSwipe.x;
+  levelSwipe.dy = e.clientY - levelSwipe.y;
+  if (Math.hypot(levelSwipe.dx, levelSwipe.dy) > 16) levelSwipe.moved = true;
+}, {capture:true});
+addEventListener('pointerup', e => {
+  if (levelSwipe?.id !== e.pointerId) return;
+  const {x, y, moved} = levelSwipe;
+  levelSwipe = null;
+  if (scene !== 'levels' || trans) return;
+  const dx = e.clientX - x, dy = e.clientY - y;
+  if (moved || Math.hypot(dx, dy) > 16) ignoreStageClickUntil = performance.now() + 450;
+  if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.3) changeLevelPage(dx < 0 ? 1 : -1, true);
+}, {capture:true});
+addEventListener('pointercancel', e => {
+  if (levelSwipe?.id === e.pointerId) levelSwipe = null;
+}, {capture:true});
+addEventListener('click', e => {
+  if (scene !== 'levels' || e.detail === 0 || performance.now() >= ignoreStageClickUntil) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, {capture:true});
 const ptrs = new Set();
 const ascentCodes = new Set(['Space', 'ArrowUp', 'KeyW']);
 const ascentKeys = new Set();
@@ -1202,7 +1299,7 @@ addEventListener('keydown', e => {
   if (scene === 'menu' && (e.code === 'Enter')) go(() => { scene = 'levels'; });
 });
 addEventListener('keyup', e => { if (ascentKeys.delete(e.code)) updateAscent(); });
-addEventListener('blur', clearAscent);
+addEventListener('blur', () => { levelSwipe = null; clearAscent(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden){ clearAscent(); setPause(true); } });
 
 /* ============ 메인 루프 ============ */
