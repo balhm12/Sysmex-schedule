@@ -319,6 +319,20 @@ function drawBackdrop(camX, hue, prog, pul){
     ctx.fillStyle = `hsla(${hue},90%,70%,${0.025 + 0.02 * pul})`; ctx.fill();
   }
   ctx.restore();
+  for (let k = 0; k < 3; k++){
+    const par = 0.07 + 0.09 * k, l = 17 - k * 5, a = 0.55 + k * 0.15, w1 = 150 + 55 * k, w2 = 330 + 90 * k;
+    for (const top of [false, true]){
+      ctx.beginPath(); ctx.moveTo(-20, top ? -oy - 20 : H + oy + 20);
+      for (let x = -20; x <= W + 20; x += 18){
+        const wx = x + camX * par, tri = Math.abs(((wx / w1 + k * 0.37 + (top ? 0.5 : 0)) % 2 + 2) % 2 - 1), sn = 0.5 + 0.5 * Math.sin(wx / w2 + k * 2.1 + (top ? 1.7 : 0));
+        const h = 70 + (0.55 * tri + 0.45 * sn) * (190 + 40 * k);
+        ctx.lineTo(x, top ? -oy + h * 0.9 : H + oy - h);
+      }
+      ctx.lineTo(W + 20, top ? -oy - 20 : H + oy + 20); ctx.closePath();
+      const rg = ctx.createLinearGradient(0, top ? -oy : H + oy, 0, H / 2); rg.addColorStop(0, `hsla(${hue + k * 5},60%,${l - 6}%,${a})`); rg.addColorStop(1, `hsla(${hue + 10},50%,${l + 5}%,${a * 0.75})`);
+      ctx.fillStyle = rg; ctx.fill();
+    }
+  }
   for (const f of fishes){
     const span = W + 400, fx = (((f.x - camX * f.par + T * f.sp) % span) + span) % span - 200;
     ctx.save(); ctx.translate(fx, f.y + Math.sin(T + f.x) * 8); ctx.scale(f.s, f.s); ctx.fillStyle = `hsla(${hue},50%,35%,.3)`;
@@ -356,6 +370,19 @@ function drawWorld(L, camX, o){
     ctx.beginPath(); ctx.moveTo(xs[0], edge); for (let i = 0; i < n; i++) ctx.lineTo(xs[i], arr[i]); ctx.lineTo(xs[n - 1], edge); ctx.closePath();
     const g = ctx.createLinearGradient(0, top ? -oy : H + oy, 0, H / 2); g.addColorStop(0, `hsl(${hue},70%,5%)`); g.addColorStop(1, `hsl(${hue},60%,${19 + pul * 4}%)`);
     ctx.fillStyle = g; ctx.fill();
+    { const dirn = top ? -1 : 1, lv = new Array(n - 1);
+      for (let i = 0; i < n - 1; i++){ const sl = (arr[i + 1] - arr[i]) / 12, ln = Math.hypot(sl, 1), dt = top ? (0.8 * sl - 0.3) / ln : (-0.8 * sl + 0.3) / ln; lv[i] = Math.round(clamp(0.5 + 0.5 * dt, 0, 1) * 8); }
+      for (const [TH, al] of [[46, 0.3], [26, 0.42], [9, 0.6]]){
+        let i = 0;
+        while (i < n - 1){
+          let j = i; while (j + 1 < n - 1 && lv[j + 1] === lv[i]) j++;
+          ctx.beginPath(); for (let q = i; q <= j + 1; q++) q === i ? ctx.moveTo(xs[q], arr[q]) : ctx.lineTo(xs[q], arr[q]);
+          for (let q = j + 1; q >= i; q--) ctx.lineTo(xs[q], arr[q] + dirn * TH);
+          ctx.closePath(); ctx.fillStyle = `hsla(${hue + 4},62%,${7 + lv[i] * 3.6 + pul * 3}%,${al})`; ctx.fill();
+          i = j + 1;
+        }
+      }
+    }
     for (const [off, al, lw] of [[8, 0.2, 4], [24, 0.1, 7], [46, 0.05, 10]]){
       ctx.beginPath(); for (let i = 0; i < n; i++) i ? ctx.lineTo(xs[i], arr[i] + (top ? off : -off)) : ctx.moveTo(xs[i], arr[i] + (top ? off : -off));
       ctx.strokeStyle = `hsla(${hue},100%,75%,${al})`; ctx.lineWidth = lw; ctx.stroke();
@@ -378,32 +405,45 @@ function drawWorld(L, camX, o){
     }
     for (const sw of L.saws){
       const sx = sw.x - camX; if (sx < -60 || sx > W + 60) continue;
-      ctx.save(); ctx.translate(sx, L.sawY(sw, camX + o.px)); ctx.rotate(T * 5 + sw.ph); ctx.beginPath();
+      const sy = L.sawY(sw, camX + o.px);
+      ctx.save(); ctx.translate(sx + 4, sy + 6); ctx.rotate(T * 5 + sw.ph); ctx.beginPath();
+      for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8, r = i % 2 ? sw.r * 0.72 : sw.r * 1.12; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      ctx.closePath(); ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(T * 5 + sw.ph); ctx.beginPath();
       for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8, r = i % 2 ? sw.r * 0.72 : sw.r * 1.12; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
       ctx.closePath(); const g = ctx.createRadialGradient(0, 0, 2, 0, 0, sw.r * 1.1); g.addColorStop(0, '#ff9aa6'); g.addColorStop(1, '#e6203c');
       ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 14; ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#ffd0d6'; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, sw.r * 0.28, 0, 7); ctx.fillStyle = '#12304a'; ctx.fill(); ctx.restore();
+      ctx.beginPath(); ctx.arc(sx, sy, sw.r * 0.62, Math.PI * 1.1, Math.PI * 1.7); ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt';
     }
     for (const cr of L.corals){
       const cx0 = cr.x - camX; if (cx0 < -90 || cx0 > W + 90) continue;
       ctx.beginPath(); const N = 14;
       for (let i = 0; i <= N; i++){ const x = cr.x - cr.w / 2 + cr.w * i / N; ctx.lineTo(x - camX, (cr.top ? L.ceilAt(x) : L.floorAt(x)) + (cr.top ? 1 : -1) * L.coralD(cr, x)); }
       for (let i = N; i >= 0; i--){ const x = cr.x - cr.w / 2 + cr.w * i / N; ctx.lineTo(x - camX, (cr.top ? L.ceilAt(x) : L.floorAt(x)) + (cr.top ? -6 : 6)); }
-      ctx.closePath(); const yy = cr.top ? L.ceilAt(cr.x) : L.floorAt(cr.x), gg = ctx.createLinearGradient(0, yy, 0, yy + (cr.top ? 1 : -1) * cr.h);
+      ctx.closePath(); ctx.save(); ctx.translate(6, cr.top ? 7 : -7); ctx.fillStyle = 'rgba(70,20,10,.55)'; ctx.fill(); ctx.restore();
+      const yy = cr.top ? L.ceilAt(cr.x) : L.floorAt(cr.x), gg = ctx.createLinearGradient(0, yy, 0, yy + (cr.top ? 1 : -1) * cr.h);
       gg.addColorStop(0, '#ff8a5c'); gg.addColorStop(1, '#ffd0b0'); ctx.shadowColor = '#ff7a50'; ctx.shadowBlur = 12; ctx.fillStyle = gg; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#fff1e6'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.beginPath(); for (let i = 2; i <= N - 5; i++){ const x = cr.x - cr.w / 2 + cr.w * i / N; const yq = (cr.top ? L.ceilAt(x) : L.floorAt(x)) + (cr.top ? 1 : -1) * L.coralD(cr, x) * 0.8; i === 2 ? ctx.moveTo(x - camX, yq) : ctx.lineTo(x - camX, yq); }
+      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; ctx.stroke();
     }
     for (const m of L.mines){
       const mx = m.x - camX; if (mx < -60 || mx > W + 60) continue;
       ctx.save(); ctx.translate(mx, m.y); ctx.rotate(m.ph + T * 0.6);
       ctx.beginPath(); for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8, r = i % 2 ? m.r * 0.95 : m.r * 1.5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath();
-      ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 12; ctx.fillStyle = '#4a1230'; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#ff6b7e'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, m.r * 0.5, 0, 7); ctx.fillStyle = '#ff4056'; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(T * 5 + m.ph); ctx.fill(); ctx.restore();
+      ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 12; ctx.fillStyle = '#5a1a3a'; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#ff6b7e'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.arc(mx, m.y, m.r * 1.05, 0, 7); const sg = ctx.createRadialGradient(mx - m.r * 0.35, m.y - m.r * 0.4, m.r * 0.1, mx, m.y, m.r * 1.1);
+      sg.addColorStop(0, '#ff9bb0'); sg.addColorStop(0.35, '#d2294f'); sg.addColorStop(1, '#2d0818'); ctx.fillStyle = sg; ctx.fill();
+      ctx.beginPath(); ctx.arc(mx, m.y, m.r * 0.32, 0, 7); ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.35 + 0.35 * Math.sin(T * 5 + m.ph); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(mx - m.r * 0.38, m.y - m.r * 0.42, m.r * 0.17, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fill();
     }
     for (const sp of L.spikes){
       const sx = sp.x - camX; if (sx < -60 || sx > W + 60) continue;
       ctx.beginPath(); sp.p.forEach((q, i) => i ? ctx.lineTo(q[0] - camX, q[1]) : ctx.moveTo(q[0] - camX, q[1])); ctx.closePath();
       const t = sp.p[2], b = sp.p[0], g = ctx.createLinearGradient(0, b[1], 0, t[1]); g.addColorStop(0, '#b3122e'); g.addColorStop(1, '#ff6b7e');
-      ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 12; ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#ffd0d6'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.shadowColor = '#ff4056'; ctx.shadowBlur = 12; ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0;
+      { const a0 = sp.p[0], a1 = sp.p[1], mxp = (a0[0] + a1[0]) / 2 - camX, myp = (a0[1] + a1[1]) / 2; ctx.beginPath(); ctx.moveTo(a1[0] - camX, a1[1]); ctx.lineTo(t[0] - camX, t[1]); ctx.lineTo(mxp, myp); ctx.closePath(); ctx.fillStyle = 'rgba(40,0,15,.45)'; ctx.fill();
+        ctx.beginPath(); sp.p.forEach((q, i) => i ? ctx.lineTo(q[0] - camX, q[1]) : ctx.moveTo(q[0] - camX, q[1])); ctx.closePath(); } ctx.strokeStyle = '#ffd0d6'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke();
     }
     for (const h of o.hints || []){
       const hx = h.x - camX; if (hx < -300 || hx > W + 300) continue;
@@ -429,10 +469,27 @@ function drawWorld(L, camX, o){
   }
   if (o.showPlayer){
     const sc = 1 - 0.4 * (o.mini || 0);
+    { const wx = camX + px, fy = L.floorAt(wx), dist = fy - o.py, sl = Math.atan2(L.floorAt(wx + 12) - L.floorAt(wx - 12), 24), al = clamp(0.5 - dist / 700, 0.05, 0.5);
+      ctx.save(); ctx.translate(px, fy - 2); ctx.rotate(sl);
+      const lg = ctx.createRadialGradient(0, 0, 1, 0, 0, 46 + dist * 0.2); lg.addColorStop(0, `hsla(${hue},100%,70%,${al * 0.7})`); lg.addColorStop(1, `hsla(${hue},100%,70%,0)`);
+      ctx.save(); ctx.scale(1, 0.22); ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(0, 0, 46 + dist * 0.2, 0, 7); ctx.fill(); ctx.restore();
+      ctx.fillStyle = `rgba(0,10,25,${al})`; ctx.beginPath(); ctx.ellipse(0, 0, (13 + dist * 0.03) * sc, 3.2, 0, 0, 7); ctx.fill(); ctx.restore(); }
     ctx.save(); ctx.translate(px, o.py); { const gg = ctx.createRadialGradient(0, 0, 2, 0, 0, 28 * sc); gg.addColorStop(0, `hsla(${hue},100%,80%,${0.35 + 0.2 * pul})`); gg.addColorStop(1, `hsla(${hue},100%,70%,0)`); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, 0, 28 * sc, 0, 7); ctx.fill(); }
     ctx.rotate(o.hold ? -Math.PI / 4 : Math.PI / 4); ctx.scale(sc, sc);
     ctx.shadowColor = `hsl(${hue},100%,70%)`; ctx.shadowBlur = 18 + 8 * pul; ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-9, -9); ctx.lineTo(-4, 0); ctx.lineTo(-9, 9); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-9, -9); ctx.lineTo(-4, 0); ctx.lineTo(-9, 9); ctx.closePath(); ctx.fillStyle = `hsl(${hue},70%,24%)`; ctx.save(); ctx.translate(-3.5, 3.5); ctx.fill(); ctx.restore();
+    ctx.shadowBlur = 0; ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-9, -9); ctx.lineTo(-4, 0); ctx.closePath(); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-4, 0); ctx.lineTo(-9, 9); ctx.closePath(); ctx.fillStyle = `hsl(${hue},70%,68%)`; ctx.fill();
+    ctx.restore(); ctx.shadowBlur = 0;
+  }
+  if (o.hazards !== false){
+    for (let k = 0; k < 5; k++){
+      const par = 1.5 + 0.25 * k, span = W + 200, bx = (((k * 311 - camX * par) % span) + span) % span - 100, by = H * (0.15 + 0.17 * k) + Math.sin(T * 0.7 + k * 2) * 30, br = 26 + k * 9;
+      const bg = ctx.createRadialGradient(bx, by, br * 0.2, bx, by, br); bg.addColorStop(0, `hsla(${hue},90%,80%,.0)`); bg.addColorStop(0.8, `hsla(${hue},90%,80%,.07)`); bg.addColorStop(1, `hsla(${hue},90%,80%,0)`);
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(bx, by, br, 0, 7); ctx.fill();
+    }
+    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(0,0,10,0)'); vg.addColorStop(1, 'rgba(0,0,10,.5)');
+    ctx.fillStyle = vg; ctx.fillRect(-20, -oy - 20, W + 40, H + oy * 2 + 40);
   }
 }
 function vignette(){
