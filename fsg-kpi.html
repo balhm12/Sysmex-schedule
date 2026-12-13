@@ -795,6 +795,41 @@ body[data-view=prd] #prodTabs [data-tab=team]{display:none}
 .dsx .ovhb.dot .ovht i.warn{background:var(--warn)}.dsx .ovhb.dot .ovht i.bad{background:var(--bad)}
 .dsx .ovhb.st{grid-template-columns:104px 1fr 108px}
 .dsx .dspair.dseven{grid-template-columns:1fr 1fr}.dsx .dsh4{margin:0 0 8px;font-size:13.5px;font-weight:700;color:var(--text)}
+/* 수도권 vs 지방 비교 카드(2026-12-13) — 두 지역만 브랜드 파랑 두 단계로 구분 */
+:root{--rgA:#005BAC;--rgB:#00A3D9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--rgA:#4DA3F0;--rgB:#5FD3F5}}
+:root[data-theme="dark"]{--rgA:#4DA3F0;--rgB:#5FD3F5}
+.rgsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.rgsbox{background:var(--card);border:1px solid var(--border);padding:10px 12px}
+.rgk{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.rgv{font-size:26px;font-weight:700;color:var(--text);font-family:Arial,sans-serif;line-height:1.2}
+.rgv small{font-size:13px;font-weight:400;color:var(--muted);margin-left:2px}
+.rgd{font-size:12px;color:var(--muted)}.rgread{font-size:12.5px;color:var(--text)}
+.rgsw{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle}.rgsw.a{background:var(--rgA)}.rgsw.b{background:var(--rgB)}
+.rglegend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:2px 0 8px;flex-wrap:wrap}.rglegend span{display:inline-flex;align-items:center;gap:5px}
+.rgt{width:100%;border-collapse:collapse;font-size:13px}
+.rgt th{font-size:12px;font-weight:700;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+.rgt td{padding:7px 8px;border-bottom:1px solid var(--grid);vertical-align:middle}
+.rgt .num{text-align:right;font-family:Arial,sans-serif;white-space:nowrap}.rgt td.num em{display:block;font-style:normal;font-size:11.5px;color:var(--muted)}
+.rgm b{display:block;font-weight:700}.rgm span{font-size:11.5px;color:var(--muted)}.rgm b span{font-weight:400}
+.rgw{font-size:11.5px;color:var(--muted);text-align:right;white-space:nowrap}
+.rgdif{font-size:12.5px;white-space:nowrap}.rgdif em{font-style:normal;color:var(--muted);font-size:11.5px;display:block}
+.rgstrip{position:relative;height:30px;min-width:180px}.rgax{position:absolute;left:0;right:0;top:15px;height:1px;background:var(--grid)}
+.rgstrip i{position:absolute;width:8px;height:8px;border-radius:50%;margin-left:-4px;opacity:.75}.rgstrip i.a{background:var(--rgA);top:6px}.rgstrip i.b{background:var(--rgB);top:16px}
+.rgstrip u{position:absolute;width:2px;height:14px;margin-left:-1px}.rgstrip u.a{background:var(--rgA);top:3px}.rgstrip u.b{background:var(--rgB);top:14px}
+.rggrp td{background:var(--card);font-size:12px;font-weight:700;color:var(--muted);padding:5px 8px}
+.rgsens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.rgsc{border:1px solid var(--border);padding:8px 10px}.rgsc.on{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.rgh{font-size:12px;color:var(--muted)}.rgr{display:flex;justify-content:space-between;font-family:Arial,sans-serif;font-size:15px;font-weight:700;margin-top:2px}.rgr span{display:inline-flex;align-items:center;gap:5px}
+.rgdet{margin-top:6px;font-size:12.5px}.rgdet summary{cursor:pointer;color:var(--primary);font-weight:700;min-height:44px;display:flex;align-items:center}
+.rgdet summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.rgwt{border-collapse:collapse;margin:6px 0}.rgwt td,.rgwt th{border:1px solid var(--border);padding:4px 8px;font-size:12px}
+.rgot{min-width:860px}.rgot td:first-child,.rgot th:first-child{white-space:nowrap;position:sticky;left:0;background:var(--surface)}
+@media (max-width:600px){.rgsum{grid-template-columns:1fr 1fr}.rgsum .rgsbox:last-child{grid-column:1/-1}
+ .rgt:not(.rgot) thead{display:none}
+ .rgt:not(.rgot) tr.rgrow{display:grid;grid-template-columns:1fr auto auto;column-gap:10px;border-bottom:1px solid var(--grid);padding:8px 0}
+ .rgt:not(.rgot) tr.rgrow td{border:0;padding:2px 0}.rgt:not(.rgot) tr.rgrow td.rgm,.rgt:not(.rgot) tr.rgrow td.rgst{grid-column:1/-1}
+ .rgt:not(.rgot) tr.rgrow td.rgw{display:none}.rgt:not(.rgot) tr.rggrp{display:block}.rgt:not(.rgot) tr.rggrp td{display:block}
+ .rgsens{grid-template-columns:1fr}}
 .dsx .dsleg{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:0 0 8px}.dsx .dsleg i{display:inline-block;width:10px;height:10px;margin-right:5px}
 .dsx .dsmix{display:grid;grid-template-columns:104px 1fr 76px;gap:10px;align-items:center;padding:5px 4px;font-size:13px}
 .dsx .dsmix>*{min-width:0}.dsx .dsmt{display:flex;height:20px;background:var(--card);gap:2px;overflow:hidden}.dsx .dsmt i{display:block;min-width:0;flex-shrink:1;color:#fff;font-style:normal;font-size:11.5px;line-height:20px;text-align:center;overflow:hidden;white-space:nowrap}
@@ -1223,6 +1258,7 @@ html[data-theme=dark] .ogcaution{background:#3a1f1f;border-color:#E7413E88}html[
   <section class="ovcard" data-scr="org" style="margin-top:14px" aria-labelledby="ogh"><h3 id="ogh">팀 · 사무소별 인력 · 장비 · 업무량 비교 <span class="ovsub">건수·규모는 막대, 목표·평균 대비는 점 · 이름 옆은 비교 인원</span><span class="ovtools"><span class="ovseg ovscroll" id="ogMseg" role="group" aria-label="비교 지표"></span></span></h3>
     <div class="dspair dseven"><div id="ogBars"></div><div><h4 class="dsh4">업무 유형 구성비 (100% 누적)</h4><div id="ogMix"></div></div></div><div id="ogTime"></div><div id="ogWtx"></div></section>
   <section class="ovcard" id="ogMapCard" data-scr="org" style="margin-top:14px" aria-labelledby="ogmh"><h3 id="ogmh">사무소 · 팀 지도 <span class="ovsub" id="ogMapSub">색 = 값의 크기 · 위 비교 지표와 같은 값</span></h3><div class="tmap" id="ogMap"><p class="tmmsg">지도를 불러오는 중입니다.</p></div></section>
+  <section class="ovcard" data-scr="org" style="margin-top:14px" aria-labelledby="ogRgT"><h3 id="ogRgT">수도권 vs 지방 업무량 비교 <span class="ovsub">비교 인원(팀장·신입 제외) 1인당 · 수도권 = FS WEST·EAST, 지방 = FS CENTRAL·SOUTH · 팀 선택과 관계없이 FSG 전체</span></h3><div id="ogRg"></div></section>
   <div class="ovtitle dstitle" data-scr="pro" id="proTitle"></div>
   <h2 class="sec" data-scr="pro">예방 서비스 핵심 지표 <small id="proSub"></small></h2>
   <section class="ovkpi c4" id="proKpi" data-scr="pro" aria-label="예방 서비스 지표: PM 실적, PM 비중, PM 커버리지, 반복 고장 장비"></section>
@@ -5421,6 +5457,149 @@ function ensureProd(){
   }
   return false;
 }
+/* ===== 수도권 vs 지방 업무량 비교 (2026-12-13, 소유자 승인 시안 「그대로 반영」) =====
+   비교 인원 = Organization 과 같은 규칙(팀장·신입 제외). 수도권 = FS WEST·EAST, 지방 = FS CENTRAL·SOUTH.
+   새 산식 없이 기존 값을 다시 읽는다: 건수·고장수리 = PROD.person, 가중 업무량 = 같은 계산을 직급 가중치 0 으로 한 번 더(PROD_NG),
+   장비·기관 = PROD.eq.by(관리표), 순작업시간 = workTimeSum, 연장근무 = wlHrSum(인사), 이동 = wlMoveSum(좌표), 야간·휴일 = wlVisits.
+   근무일 = 영업일(KR_HOLIDAYS 제외 평일) − 근무일정표 OFF·휴가·교육(반일 0.5). 근무일정표 기록이 없는 달은 빼지 않고 그 사실을 적는다.
+   종합 지수 = 축별 Z(비교 인원 전체, 모표준편차) 가중합 → 다시 Z → 100+15Z. 이동 비중 10%(소유자 결정 2026-12-10), 민감도 0·10·20%. */
+let PROD_NG=null, PROD_NG_KEY=null, RG_SCHED=null, _rgSchedLoading=null;
+const RG_W={w:.45,eq:.15,inst:.10,ot:.20,km:.10};
+const RG_SENS=[['이동 0%',{w:.50,eq:.17,inst:.11,ot:.22,km:0}],['이동 10% (적용)',RG_W],['이동 20% (기존 시범)',{w:.40,eq:.10,inst:.10,ot:.20,km:.20}]];
+const RG_TEAMS={A:['FS WEST','FS EAST'],B:['FS CENTRAL','FS SOUTH']};
+const RG_OFF_ALL=['OFF','휴가','교육'], RG_OFF_AM=['오전휴가'], RG_OFF_PM=['오후휴가'];
+/* 직급 가중치를 뺀 같은 계산(지역마다 직급 구성이 달라 업무량 비교에서는 직급 보정을 하지 않는다) */
+function ensureProdNoGrade(){
+  if(!RAW||!D||!PROD) return null;
+  const key=(PROD.sel_months||[]).join(',')+'|'+(WGT_REV||'')+'|'+RAW.length;
+  if(PROD_NG&&PROD_NG_KEY===key) return PROD_NG;
+  const S=prodSelection(), o=prodOpts(S, WGT_LIST().map(w=>({from:w.from,score:w.score,grade:{}})));
+  o.gradeW={'T4':0,'T3':0,'T2':0,'T1':0,'팀장':0};
+  PROD_NG=buildProdData(D.raw, PROD_ROSTER, o); PROD_NG_KEY=key; return PROD_NG;
+}
+/* 근무일정표(4팀) — 휴가·교육·OFF 반일 수. 처음 이 카드를 그릴 때 한 번만 읽는다 */
+function rgLoadSched(){
+  if(_rgSchedLoading) return _rgSchedLoading;
+  _rgSchedLoading=(async()=>{
+    try{ await ensureAuth(); const out={};
+      for(const tk of ['west','east','central','south']){
+        const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),30000);
+        try{ const r=await fetch(withAuth(FIREBASE_URL.replace(/\/$/,'')+'/work-schedule/'+tk+'.json'),{signal:ctl.signal,cache:'no-store'});
+          if(!r.ok) throw new Error('근무일정표 '+r.status); out[tk]=await r.json()||{}; } finally{ clearTimeout(tm); } }
+      RG_SCHED={state:'ok', data:out};
+    }catch(e){ RG_SCHED={state:'fail', msg:String(e.message||e)}; }
+    if(VIEW==='org'){ try{ renderRegionCmp(); }catch(e){ console.error('지역 비교',e); } }
+  })();
+  return _rgSchedLoading;
+}
+/* 순수 함수: 근무일. sched = {팀키:{날짜:{이름:{am1,am2,pm1,pm2}}}} */
+function rgWorkDays(sched, names, months, holidays){
+  const hol=new Set(holidays||[]), ms=new Set(months), biz=[], covered=new Set();
+  months.forEach(mk=>{ const y=+mk.slice(0,4), m=+mk.slice(5,7), last=new Date(Date.UTC(y,m,0)).getUTCDate();
+    for(let d=1; d<=last; d++){ const dt=new Date(Date.UTC(y,m-1,d)), w=dt.getUTCDay(), s=dt.toISOString().slice(0,10); if(w&&w!==6&&!hol.has(s)) biz.push(s); } });
+  const off={}; names.forEach(n=>off[n]=0);
+  const st=v=>String(v||'').split(':')[0].trim();
+  Object.values(sched||{}).forEach(team=>Object.entries(team||{}).forEach(([date,people])=>{
+    if(!ms.has(date.slice(0,7))||!people||typeof people!=='object') return; covered.add(date.slice(0,7));
+    if(hol.has(date)) return; const w=new Date(date+'T00:00:00Z').getUTCDay(); if(!w||w===6) return;
+    Object.entries(people).forEach(([n,e])=>{ if(!(n in off)||!e) return;
+      const am=[st(e.am1),st(e.am2)], pm=[st(e.pm1),st(e.pm2)];
+      const amOff=am.some(x=>RG_OFF_ALL.includes(x)||RG_OFF_AM.includes(x)), pmOff=pm.some(x=>RG_OFF_ALL.includes(x)||RG_OFF_PM.includes(x));
+      off[n]+=(amOff?.5:0)+(pmOff?.5:0); }); }));
+  const days={}; names.forEach(n=>days[n]=biz.length-off[n]);
+  return {days, biz:biz.length, covered:[...covered].sort()};
+}
+/* 순수 함수: 비교표·지수·민감도. P = [{n,g:'A'|'B',u, eq,inst,cnt,w,fix,wt,wd,ot,nv,vn,km}] (없는 값은 null) */
+function rgCalc(P, W, sens){
+  const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+  const med=a=>{ if(!a.length) return null; const b=[...a].sort((x,y)=>x-y), m=b.length>>1; return b.length%2?b[m]:(b[m-1]+b[m])/2; };
+  const sd=a=>{ const m=mean(a); return a.length?Math.sqrt(mean(a.map(x=>(x-m)**2))):0; };
+  const val=(p,k)=>{ if(k==='fix') return p.eq>0&&p.fix!=null?p.fix/p.eq*100:null; if(k==='wpd') return p.wd>0&&p.w!=null?p.w/p.wd:null; if(k==='ng') return p.vn>0?p.nv/p.vn*100:null; return p[k]; };
+  const pooled=(L,k)=>{ if(k==='fix'){ const e=L.reduce((s,p)=>s+(p.eq>0&&p.fix!=null?p.eq:0),0); return e?L.reduce((s,p)=>s+(p.eq>0&&p.fix!=null?p.fix:0),0)/e*100:null; }
+    if(k==='ng'){ const v=L.reduce((s,p)=>s+(p.vn||0),0); return v?L.reduce((s,p)=>s+(p.vn?p.nv:0),0)/v*100:null; } return null; };
+  const A=P.filter(p=>p.g==='A'), B=P.filter(p=>p.g==='B');
+  const row=k=>{ const va=A.map(p=>val(p,k)).filter(x=>x!=null), vb=B.map(p=>val(p,k)).filter(x=>x!=null), all=va.concat(vb);
+    if(!va.length||!vb.length) return {k, none:true};
+    const ma=pooled(A,k)??mean(va), mb=pooled(B,k)??mean(vb), diff=ma?(mb-ma)/ma*100:null, s=sd(all);
+    return {k, ma, mb, pa:med(va), pb:med(vb), na:va.length, nb:vb.length, diff, same:diff==null||Math.abs(diff)<5||Math.abs(mb-ma)<s*.5, lo:Math.min(...all), hi:Math.max(...all),
+      pts:P.map(p=>({n:p.n,u:p.u,g:p.g,v:val(p,k)})).filter(x=>x.v!=null)}; };
+  const keys=['eq','inst','cnt','w','fix','wt','wd','wpd','ot','ng','km'], rows={}; keys.forEach(k=>rows[k]=row(k));
+  /* 지수 — 값이 모두 없는 축은 빼고 비중을 다시 나눈다 */
+  const index=w=>{ const ax=Object.keys(w).filter(k=>w[k]>0&&P.some(p=>p[k]!=null)), tot=ax.reduce((s,k)=>s+w[k],0);
+    const Q=P.filter(p=>ax.every(k=>p[k]!=null)); if(Q.length<3||!ax.length) return {none:true, ax};
+    const z={}; ax.forEach(k=>{ const v=Q.map(p=>p[k]), m=mean(v), s=sd(v); z[k]=p=>s?(p[k]-m)/s:0; });
+    const raw=Q.map(p=>ax.reduce((s,k)=>s+w[k]/tot*z[k](p),0)), m=mean(raw), s=sd(raw), ix={};
+    Q.forEach((p,i)=>ix[p.n]=100+15*(s?(raw[i]-m)/s:0));
+    const qa=Q.filter(p=>p.g==='A').map(p=>ix[p.n]), qb=Q.filter(p=>p.g==='B').map(p=>ix[p.n]);
+    return {ax, ix, a:mean(qa), b:mean(qb), na:qa.length, nb:qb.length, out:P.length-Q.length}; };
+  const main=index(W), S=(sens||[]).map(([t,w])=>[t,index(w)]);
+  const ref=main.none?0:Math.sign(main.a-main.b), flip=S.some(([,r])=>!r.none&&Math.sign(r.a-r.b)!==ref);
+  return {rows, index:main, sens:S, flip, nA:A.length, nB:B.length};
+}
+/* 화면 — Organization 「수도권 vs 지방 업무량 비교」 카드 */
+function renderRegionCmp(){
+  const host=$('ogRg'); if(!host) return;
+  if(STAFF){ host.innerHTML='<p class="empty-note">이 비교는 관리자·팀장 화면에서만 봅니다.</p>'; return; }
+  if(!PROD||!PROD.person){ host.innerHTML='<p class="empty-note">CRM 자료를 올리면 계산됩니다.</p>'; return; }
+  if(!RG_SCHED) rgLoadSched();
+  const NG=ensureProdNoGrade(), pr='이번 년도', months=PROD.sel_months||[];
+  const ex=n=>(PROD.grade||{})[n]==='팀장'||NEWBIE.includes(n);
+  const mem=g=>RG_TEAMS[g].flatMap(t=>((PROD.team[t]||{}).members)||[]).filter(n=>!ex(n));
+  const names=mem('A').concat(mem('B'));
+  const WD=RG_SCHED&&RG_SCHED.state==='ok'?rgWorkDays(RG_SCHED.data,names,months,KR_HOLIDAYS):null;
+  const HR=wlHrSum(names,months), MV=PROD.move?wlMoveSum(names,months):null;
+  let V=[]; try{ const f=mPred(months); V=wlVisits(D.rows).filter(v=>f(v.mk,v.t)); }catch(e){}
+  const P=['A','B'].flatMap(g=>mem(g).map(n=>{ const pe=PROD.person[n]||{}, ng=NG&&NG.person[n], eq=PROD.eq&&PROD.eq.by[n];
+    const h=HR.none?null:wlHrSum([n],months), mv=MV?wlMoveSum([n],months):null, wt=typeof workTimeSum==='function'?workTimeSum([n],months):null;
+    const mine=V.filter(v=>v.ppl.has(n));
+    return {n, g, u:(pe.team||wlUnit(n)||''), eq:eq?eq.eq:(PROD.eq?0:null), inst:eq?eq.inst:(PROD.eq?0:null),
+      cnt:pe.total_case?pe.total_case[pr]:null, w:ng&&ng.score?ng.score[pr]:null, fix:pe.case&&pe.case[pr]?pe.case[pr]['고장수리']||0:null,
+      wt:wt?wt.tot/60:null, wd:WD?WD.days[n]:null, ot:h&&h.n?h.h:null, nv:mine.filter(v=>v.band!=='day').length, vn:mine.length, km:mv&&mv.n?mv.km:null}; }));
+  const R=rgCalc(P, RG_W, RG_SENS);
+  const M=[{g:'맡은 규모'},{k:'eq',t:'담당 장비',u:'대',d:0,wt:'15%',s:'관리표 운영 장비',need:PROD.eq,why:'담당기관 관리표를 올리면 계산'},{k:'inst',t:'담당기관',u:'곳',d:0,wt:'10%',s:'관리표 배정',need:PROD.eq,why:'담당기관 관리표를 올리면 계산'},
+    {g:'실제 일'},{k:'cnt',t:'처리 건수',u:'건',d:0,s:'담당+필수 참석, 취소 제외'},{k:'w',t:'가중 업무량',u:'점',d:0,wt:'45%',s:'업무 가중치(KPI 설정), 직급 보정 없음'},
+    {k:'fix',t:'장비 100대당 고장수리',u:'건',d:1,s:'지역 값 = 고장수리 합 ÷ 장비 합',need:PROD.eq,why:'담당기관 관리표를 올리면 계산'},{k:'wt',t:'순작업시간',u:'시간',d:0,s:'CRM 시작~종료, 0~500분 기록'},
+    {g:'근무일 보정'},{k:'wd',t:'근무일',u:'일',d:0,s:'영업일 − 휴가·교육·OFF(근무일정표)',need:WD,why:RG_SCHED&&RG_SCHED.state==='fail'?'근무일정표를 읽지 못함':'근무일정표를 읽는 중'},
+    {k:'wpd',t:'근무일당 가중 업무량',u:'점/일',d:2,s:'가중 업무량 ÷ 근무일',need:WD,why:'근무일이 있어야 계산'},
+    {g:'시간 부담 · 이동'},{k:'ot',t:'연장근무',u:'시간',d:0,wt:'20%',s:'인사 연장근무',need:!HR.none,why:'인사 연장근무 자료를 올리면 계산'},
+    {k:'ng',t:'야간·휴일 방문 비중',u:'%',d:0,s:'평일 18~08시·주말·공휴일, 지역 값 = 합계 비율'},{k:'km',t:'이동거리',u:'km',d:0,wt:'10%',s:'추정(시군구 중심 직선 × 1.3)',need:MV&&MV.n,why:'이동거리 좌표를 올리면 계산'}];
+  const f=(v,d)=>v==null||isNaN(v)?'–':v.toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
+  const I=R.index, sbox=(g,lab,v,n)=>`<div class="rgsbox"><div class="rgk"><i class="rgsw ${g}"></i>${lab}</div><div class="rgv">${I.none?'–':f(v,1)}<small>${I.none?'':'점'}</small></div><div class="rgd">비교 인원 ${n}명 · 종합 지수</div></div>`;
+  const body=M.map(m=>{ if(m.g) return `<tr class="rggrp"><td colspan="6">${m.g}</td></tr>`;
+    const r=R.rows[m.k], na=m.need===undefined?false:!m.need;
+    if(na||r.none) return `<tr class="rgrow"><td class="rgm"><b>${m.t} <span>(${m.u})</span></b><span>${m.s}</span></td><td class="num">–</td><td class="num">–</td><td class="rgdif">–<em>${na?m.why:'자료 없음'}</em></td><td class="rgst"></td><td class="rgw">${m.wt||'표만'}</td></tr>`;
+    const x=v=>((v-r.lo)/((r.hi-r.lo)||1)*96+2).toFixed(1)+'%';
+    const dots=r.pts.map(p=>`<i class="${p.g==='A'?'a':'b'}" style="left:${x(p.v)}" title="${esc(p.n)} · ${esc(UNIT_SHORT(p.u)||p.u)} · ${f(p.v,m.d)}${m.u}"></i>`).join('')+`<u class="a" style="left:${x(r.pa)}"></u><u class="b" style="left:${x(r.pb)}"></u>`;
+    return `<tr class="rgrow"><td class="rgm"><b>${m.t} <span>(${m.u})</span></b><span>${m.s}</span></td>
+      <td class="num">${f(r.ma,m.d)}<em>${f(r.pa,m.d)}</em></td><td class="num">${f(r.mb,m.d)}<em>${f(r.pb,m.d)}</em></td>
+      <td class="rgdif">${r.same?'차이 없음':(r.diff>0?'+':'')+f(r.diff,0)+'%'}<em>${r.same?'5% 미만 또는 흩어짐 안':(r.diff>0?'지방이 많음':'수도권이 많음')}</em></td>
+      <td class="rgst"><div class="rgstrip" role="img" aria-label="${m.t} 사람별 분포: 수도권 중앙값 ${f(r.pa,m.d)}, 지방 중앙값 ${f(r.pb,m.d)}"><div class="rgax"></div>${dots}</div></td><td class="rgw">${m.wt||'표만'}</td></tr>`; }).join('');
+  const axName={w:'가중 업무량',eq:'담당 장비',inst:'담당기관',ot:'연장근무',km:'이동거리'};
+  const missAx=Object.keys(RG_W).filter(k=>!(I.ax||[]).includes(k)).map(k=>axName[k]);
+  const sens=R.sens.map(([t,r],i)=>`<div class="rgsc${i===1?' on':''}"><div class="rgh">${t}</div>${r.none?'<div class="rgr">–</div>':`<div class="rgr"><span><i class="rgsw a"></i>${f(r.a,1)}</span><span><i class="rgsw b"></i>${f(r.b,1)}</span></div><div class="rgh">차이 ${f(r.a-r.b,1)}점</div>`}</div>`).join('');
+  const units=['FS WEST','FS EAST','FS CENTRAL 대전','FS CENTRAL 광주','FS SOUTH 부산','FS SOUTH 대구'], cols=M.filter(m=>m.k);
+  const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+  const offRows=units.map(u=>{ const L=P.filter(p=>p.u===u); if(!L.length) return ''; const g=L[0].g;
+    return `<tr><td><i class="rgsw ${g==='A'?'a':'b'}"></i> ${esc(UNIT_SHORT(u)||u)}</td><td class="num">${L.length}</td>`+cols.map(m=>{ const r=R.rows[m.k]; if(r.none||(m.need!==undefined&&!m.need)) return '<td class="num">–</td>';
+      const vs=r.pts.filter(p=>L.some(q=>q.n===p.n)).map(p=>p.v); return `<td class="num">${f(mean(vs),m.d)}</td>`; }).join('')+
+      `<td class="num"><b>${I.none?'–':f(mean(L.map(p=>I.ix[p.n]).filter(v=>v!=null)),1)}</b></td></tr>`; }).join('');
+  const wdNote=WD?` · 근무일정표 기록 ${WD.covered.length}/${months.length}개월(기록이 없는 달은 휴가·교육·OFF를 빼지 않음)`:'';
+  host.innerHTML=`<div class="rgsum">${sbox('a','수도권 (WEST·EAST)',I.a,R.nA)}${sbox('b','지방 (CENTRAL·SOUTH)',I.b,R.nB)}
+      <div class="rgsbox"><div class="rgk">읽는 법</div><div class="rgd rgread">비교 인원 전체 평균 = 100. 110 이상 고부하 · 90 미만 저부하. 한 숫자로 판단하지 말고 아래 축별 차이와 민감도를 함께 봅니다.</div></div></div>
+    <div class="rglegend"><span><i class="rgsw a"></i>수도권</span><span><i class="rgsw b"></i>지방</span><span>점 = 직원 1명 · 세로 막대 = 중앙값 · 점에 마우스를 올리면 이름</span></div>
+    <div class="ovtw"><table class="rgt"><thead><tr><th>지표</th><th class="num">수도권</th><th class="num">지방</th><th>지방 − 수도권</th><th>사람별 분포</th><th class="rgw">종합 지수 비중</th></tr></thead><tbody>${body}</tbody></table></div>
+    <p class="ovnote">기간 ${esc(PROD.period_label?PROD.period_label[pr]||'':'')}(위 「보고 기간」을 따름 — 12개월로 비교하려면 연도나 사용자 지정 기간을 고름) · 평균(위)·중앙값(아래) · 차이가 5% 미만이거나 사람 사이 흩어짐보다 작으면 「차이 없음」 · 증감은 크기만 봅니다(색 없음) · 학술 응대(전화)는 지역 구분이 없어 뺌${wdNote}${I.out?` · 지수는 값이 모두 있는 ${I.na+I.nb}명으로 계산(${I.out}명 제외)`:''}</p>
+    <h4 class="dsh4" style="margin-top:14px">가중치 민감도 <span class="ovsub">종합 지수 = 축별 Z점수 가중합 → 100 + 15×Z · 지역 값 = 소속 직원 지수의 평균 · 이동 가중치만 바꿔 봄</span></h4>
+    <div class="rgsens">${sens}</div>
+    <p class="ovnote">${I.none?'지수를 낼 자료가 부족합니다.':R.flip?'이동 가중치에 따라 어느 쪽이 높은지가 바뀝니다 — 결론은 축별 비교로 판단하세요.':'이동 가중치를 0~20%로 바꿔도 어느 쪽이 높은지는 같습니다. 차이의 크기만 달라집니다.'}${missAx.length?' · 자료가 없어 지수에서 뺀 축: '+missAx.join('·')+'(남은 축으로 비중을 다시 나눔)':''}</p>
+    <details class="rgdet"><summary>가중치와 산식 보기</summary>
+      <table class="rgwt"><tr><th>축</th><th>지표</th><th>비중</th><th>출처</th></tr><tr><td>업무량</td><td>1인당 가중 업무량(직급 보정 없음)</td><td>45%</td><td>CRM</td></tr>
+      <tr><td>맡은 규모</td><td>1인당 담당 장비</td><td>15%</td><td>담당기관 관리표</td></tr><tr><td>맡은 규모</td><td>1인당 담당기관</td><td>10%</td><td>담당기관 관리표</td></tr>
+      <tr><td>시간 부담</td><td>1인당 연장근무 시간</td><td>20%</td><td>인사 연장근무</td></tr><tr><td>이동</td><td>1인당 이동거리</td><td>10%</td><td>CRM + 좌표(추정)</td></tr></table>
+      근무일 = 영업일 − 휴가·교육·OFF(근무일정표, 반일 0.5). 순작업시간·야간 비중·장비 100대당 고장수리는 중복을 피하려고 지수에 넣지 않고 표로만 봅니다. 개인 평가가 아니라 인력 배분 검토용입니다.</details>
+    <h4 class="dsh4" style="margin-top:14px">사무소별 <span class="ovsub">같은 지표를 사무소 6곳으로 · 인원 4명 이하는 개인 값에 가까움</span></h4>
+    <div class="ovtw rgoff"><table class="rgt rgot"><thead><tr><th>사무소</th><th class="num">인원</th>${cols.map(m=>`<th class="num">${m.t}<br><span class="ovsub">${m.u}</span></th>`).join('')}<th class="num">종합 지수</th></tr></thead><tbody>${offRows}</tbody></table></div>`;
+}
 /* 두 탭 보고 기간 동기화 */
 $('pPeriod').addEventListener('change',()=>{ $('fPeriod').value=$('pPeriod').value; syncRange(); PROD_DIRTY=true; rerender(); });
 $('fPeriod').addEventListener('change',()=>{ $('pPeriod').value=$('fPeriod').value; syncRange(); PROD_DIRTY=true; });
@@ -5895,6 +6074,7 @@ function renderOrgTop(p,team,pp,prov,scope){
         <tr class="tgt"><td>합계</td><td>${fmt(cT)}<small>건</small></td><td>${hrs(mT)}<small>시간</small></td><td>${nT?fmt(Math.round(mT/nT)):'-'}<small>${nT?'분':''}</small></td><td>100%</td><td>100%</td><td>${fmt(nT)}<small>건</small></td></tr></tbody></table></div>
       <p class="ovnote">건당 평균 = 작업 시간 ÷ 시간이 기록된 건수. 시간은 CRM 에 기록된 시작~종료(0~500분인 기록만)이고 이동 시간은 들어 있지 않습니다. 시간 비중이 건수 비중보다 크면 한 건에 시간이 많이 드는 일입니다. 위에서 팀·사무소를 고르면 그 조직만 봅니다.</p>`; }
   try{ wtxRender(p); }catch(e){ console.error('업무별 소요 시간',e); $('ogWtx').innerHTML='<p class="empty-note">업무별 소요 시간을 그리지 못했습니다: '+esc(e.message||e)+'</p>'; }
+  try{ renderRegionCmp(); }catch(e){ console.error('지역 비교',e); const h=$('ogRg'); if(h) h.innerHTML='<p class="empty-note">지역 비교를 그리지 못했습니다: '+esc(e.message||e)+'</p>'; }
 }
 /* 업무별 소요 시간 — 팀 · 사무소 비교(2026-12-04). 열 = FSG · 4팀 · 사무소(CENTRAL·SOUTH 아래), 행 = 업무 유형.
    보기: 건당 평균(분) = 작업 시간 ÷ 시간이 기록된 건수 / 작업 시간(시간) = 구성원 전체 합 / 1인당 작업 시간 = 팀장·신입 제외 인원의 합 ÷ 그 인원(1인당 처리 건수와 같은 대상).
