@@ -46,8 +46,8 @@ function world(opt) {
     _urls: [],
   };
   vm.createContext(ctx);
-  vm.runInContext(code + '\n;this.API = { vocKeyOf_, VOC_REASONS, LOWFU, LOWFU_HEAD, lowFollowRows_, syncLowFollowFromPortal_, syncLowFollowTrigger, syncLowFollow, setupLowFollowSync, showLowFollowStatus, crmWallClock_ };', ctx);
-  return { api: ctx.API, props, triggers, alerts, sheets, urls: ctx._urls };
+  vm.runInContext(code + '\n;this.API = { vocKeyOf_, VOC_REASONS, VOC_NEG_CATS, LOWFU, LOWFU_HEAD, lowFollowRows_, syncLowFollowFromPortal_, syncLowFollowTrigger, syncLowFollow, setupLowFollowSync, showLowFollowStatus, crmWallClock_ };', ctx);
+  return { api: ctx.API, props, triggers, alerts, sheets, ss, urls: ctx._urls };
 }
 const KST = (y, m, d, h, mi) => new Date(Date.UTC(y, m - 1, d, h - 9, mi));
 const HEAD = ['응답일시', '월', '지역', '기관명(표준)', '담당FSR', '팀', '직급', '장비모델', '서비스형태', '신속성·일정', '전문성·해결', '응대·마무리', '평균점수', '서술형의견', '기관명상태', '확인필요'];
@@ -57,6 +57,25 @@ const clean = () => makeSheet([HEAD,
   row(KST(2026, 11, 10, 14, 2), '테스트검사센터', '테스트2', 5, 5, 5),      // 만점
   row(KST(2026, 11, 11, 21, 15), '테스트의료원', '테스트3', 3, 5, 5),       // 저점수 — 포털 시험과 같은 고정값(vjq6wnj)
 ]);
+/* 서술형응답 — 분류 열로 부정 의견을 판정한다(2026-12-14) */
+const THEAD = ['응답일시', '기관명(표준)', '담당FSR', '팀', '평균점수', '서술형의견', '분류', '테마', '검수결과', '조치 내용'];
+const trow = (ts, org, fsr, txt, cat, rv, act) => [ts, org, fsr, 'FS WEST', 4, txt, cat, '', rv || '', act || ''];
+const negWorld = () => ({
+  '정제데이터': makeSheet([HEAD,
+    row(KST(2026, 11, 11, 21, 15), '테스트의료원', '테스트3', 3, 5, 5, '조금 늦었어요'),  // 저점수 + 부정 의견
+    row(KST(2026, 12, 11, 16, 43), '테스트병원A', '테스트2', 4, 4, 4, '점검 뒤 휴대폰을 보느라 지연됨'),  // 4점이지만 부정 의견
+    row(KST(2026, 12, 12, 9, 0), '테스트병원B', '테스트4', 4, 5, 5, '친절했습니다'),                    // 칭찬 — 제외
+    row(KST(2026, 12, 12, 10, 0), '테스트병원C', '테스트5', 4, 4, 5, '오분류 표시만 됨'),                // 오분류(올바른 분류 미기재) — 제외
+    row(KST(2026, 12, 12, 11, 0), '테스트병원D', '테스트6', 4, 4, 5, ''),                               // 분류는 개선요청인데 의견 없음 — 제외
+  ]),
+  '서술형응답': makeSheet([THEAD,
+    trow(KST(2026, 11, 11, 21, 15), '테스트의료원', '테스트3', '조금 늦었어요', '개선요청'),
+    trow(KST(2026, 12, 11, 16, 43), '테스트병원A', '테스트2', '점검 뒤 휴대폰을 보느라 지연됨', '개선요청'),
+    trow(KST(2026, 12, 12, 9, 0), '테스트병원B', '테스트4', '친절했습니다', '칭찬'),
+    trow(KST(2026, 12, 12, 10, 0), '테스트병원C', '테스트5', '오분류 표시만 됨', '개선요청', '오분류', ''),
+    trow(KST(2026, 12, 12, 11, 0), '테스트병원D', '테스트6', '', '개선요청'),
+  ]),
+});
 const DONE_AT = Date.UTC(2026, 10, 12, 1, 30);   // 2026-11-12 10:30 KST
 const portal = { vjq6wnj: { s: 'done', r: '조치 지연', t: '전화로 사과하고 다음 날 재방문', by: '팀장A', at: DONE_AT, ts: DONE_AT } };
 const okFetch = () => ({ code: 200, body: JSON.stringify(portal) });
@@ -80,11 +99,12 @@ const W1 = world({ sheets: { '정제데이터': clean() }, fetch: okFetch, promp
 W1.api.setupLowFollowSync();
 const sh1 = W1.sheets['저점수조치'];
 ok(!!sh1, '설정 뒤 「저점수조치」 시트가 생기지 않음');
+ok(sh1 && sh1._data[0].join('|') === Array.from(W1.api.LOWFU_HEAD).join('|') && sh1._data[0][4] === '구분', '머리글에 구분 열이 없음');
 ok(sh1 && sh1._data.length === 2, '저점수 응답 1건만 옮겨져야 함(11/1 전 3점·만점은 제외): ' + (sh1 ? sh1._data.length - 1 : '-') + '줄');
 const r1 = sh1 ? sh1._data[1] : [];
-ok(r1[0] === '2026-11-11 21:15' && r1[1] === '테스트의료원' && r1[4] === 3, '응답일시·기관·최저점이 맞지 않음: ' + JSON.stringify(r1.slice(0, 5)));
-ok(r1[9] === '조치 완료' && r1[10] === '조치 지연' && r1[11] === '전화로 사과하고 다음 날 재방문' && r1[12] === '팀장A' && r1[13] === '2026-11-12 10:30', '포털의 조치 기록이 줄에 붙지 않음: ' + JSON.stringify(r1.slice(9, 14)));
-ok(r1[14] === 'vjq6wnj', '키가 포털과 다름: ' + r1[14]);
+ok(r1[0] === '2026-11-11 21:15' && r1[1] === '테스트의료원' && r1[4] === '저점수' && r1[5] === 3, '응답일시·기관·최저점이 맞지 않음: ' + JSON.stringify(r1.slice(0, 5)));
+ok(r1[10] === '조치 완료' && r1[11] === '조치 지연' && r1[12] === '전화로 사과하고 다음 날 재방문' && r1[13] === '팀장A' && r1[14] === '2026-11-12 10:30', '포털의 조치 기록이 줄에 붙지 않음: ' + JSON.stringify(r1.slice(10, 15)));
+ok(r1[15] === 'vjq6wnj', '키가 포털과 다름: ' + r1[15]);
 const names1 = W1.triggers.map(t => t.getHandlerFunction());
 ok(names1.filter(n => n === 'syncLowFollowTrigger').length === 1, '1시간 트리거가 syncLowFollowTrigger 로 설치되지 않음: ' + names1.join(','));
 ok(names1.indexOf('syncLowFollowFromPortal_') < 0, '돌지 않는 예전 트리거가 남아 있음');
@@ -96,7 +116,26 @@ ok(W1.alerts.some(a => /연동 완료/.test(a)) && !W1.alerts.join('').includes(
 /* 시트의 시간대가 달라도 키는 같아야 한다(포털은 한국 시각 글자로 키를 만든다) */
 const W2 = world({ tz: 'America/Los_Angeles', sheets: { '정제데이터': clean() }, fetch: okFetch, props: { FSTALK_URL: 'https://x', FSTALK_SECRET: 's' } });
 W2.api.syncLowFollowFromPortal_();
-ok(W2.sheets['저점수조치']._data[1][14] === 'vjq6wnj' && W2.sheets['저점수조치']._data[1][0] === '2026-11-11 21:15', '시트 시간대가 다르면 키가 달라짐');
+ok(W2.sheets['저점수조치']._data[1][15] === 'vjq6wnj' && W2.sheets['저점수조치']._data[1][0] === '2026-11-11 21:15', '시트 시간대가 다르면 키가 달라짐');
+
+/* ---------- 3-2. 부정 서술형 의견도 후속 조치 대상(2026-12-14) ---------- */
+ok(JSON.stringify(Array.from(W0.api.VOC_NEG_CATS)) === JSON.stringify(['개선요청', '🚨 심각(즉시조치)', '심각']), 'VOC_NEG_CATS 가 포털 목록과 다름');
+const WN = world({ sheets: negWorld(), fetch: okFetch, props: { FSTALK_URL: 'https://x', FSTALK_SECRET: 's' } });
+const nr = WN.api.lowFollowRows_(WN.ss);
+ok(nr.length === 2, '부정 의견 포함 대상이 2건이어야 함: ' + nr.map(r => r.org).join(','));
+const nA = nr.find(r => r.org === '테스트병원A'), nQ = nr.find(r => r.org === '테스트의료원');
+ok(nA && nA.kind === '부정 의견' && nA.low === 4 && nA.ts === '2026-12-11 16:43', '점수 4점 부정 의견이 「부정 의견」으로 들어오지 않음: ' + JSON.stringify(nA));
+ok(nQ && nQ.kind === '저점수·부정 의견', '저점수 + 부정 의견 구분이 틀림: ' + JSON.stringify(nQ));
+ok(nr[0].org === '테스트병원A', '최근 응답이 위로 오지 않음');
+WN.api.syncLowFollowFromPortal_();
+const shN = WN.sheets['저점수조치'];
+ok(shN && shN._data.length === 3 && shN._data[1][4] === '부정 의견' && shN._data[1][9] === '점검 뒤 휴대폰을 보느라 지연됨', '「저점수조치」 시트에 부정 의견 줄이 없음');
+ok(shN && shN._data[2][10] === '조치 완료', '저점수 줄의 포털 기록이 옮겨지지 않음');
+/* 예전 15열 머리글이면 시트를 새 머리글로 다시 만든다 */
+const OLD = ['응답일시', '기관명', '담당FSR', '팀', '최저점', '신속', '전문', '응대', '서술형 의견', '처리상태', '사유', '조치 내용', '기록자', '완료일시', '키'];
+const WO = world({ sheets: Object.assign(negWorld(), { '저점수조치': makeSheet([OLD, ['2026-11-11 21:15', '테스트의료원', '테스트3', 'FS WEST', 3, 3, 5, 5, '', '조치 완료', '', '', '', '', 'vjq6wnj']]) }), fetch: okFetch, props: { FSTALK_URL: 'https://x', FSTALK_SECRET: 's' } });
+WO.api.syncLowFollowFromPortal_();
+ok(WO.sheets['저점수조치']._data[0][4] === '구분' && WO.sheets['저점수조치']._data.length === 3, '예전 머리글 시트를 새 열 구성으로 바꾸지 않음');
 
 /* ---------- 4. 트리거용 함수·실패 처리·상태 ---------- */
 const W3 = world({ sheets: { '정제데이터': clean() }, fetch: okFetch, props: { FSTALK_URL: 'https://x', FSTALK_SECRET: 's' } });
