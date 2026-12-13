@@ -15,7 +15,7 @@
   - 배포된 버전의 코드는 Actions → Deploy Apps Script (만족도) → Run workflow → `pull_version` 에 버전 번호를 넣어 받아 볼 수 있다(아티팩트, 올리지는 않는다).
   - **시간 트리거가 부르는 함수 이름은 `_` 로 끝나면 안 된다**(Apps Script 가 부르지 못해 조용히 안 돈다). 2026-11-16: 저점수 조치 1시간 트리거가 `syncLowFollowFromPortal_` 에 걸려 있었다 → `syncLowFollowTrigger`. `tests/test_voc_lowfu.js` 가 모든 `newTrigger` 를 확인한다.
   - **xlsx 변환본에서 읽은 날짜는 `crmWallClock_` 을 거친다**(2026-11-16): 변환된 시트의 시간대가 달라 CRM 시각이 16~17시간 밀려 방문건수가 틀어졌다(10월 852 → 900). 다른 스프레드시트에서 날짜를 읽는 코드를 새로 쓰면 그 시트의 시간대를 확인한다.
-  - 저점수 조치(FS 포털 → 「저점수조치」 시트)의 설정·확인 절차와 키 규칙은 `apps-script/README.md` 「저점수 조치」. 포털 `vocKey`·`VOC_REASONS` 를 바꾸면 fs-talk `tests/voc_followup.js` 와 이 저장소 `tests/test_voc_lowfu.js` 의 고정값을 같이 고친다.
+  - 저점수 조치(FS 포털 → 「저점수조치」 시트)의 설정·확인 절차와 키 규칙은 `apps-script/README.md` 「저점수 조치」. 2026-12-14 부터 점수가 기준보다 높아도 서술형응답 「분류」가 개선요청·심각인 응답(서술형 의견 있음)도 대상이다(`VOC_NEG_CATS`, 시트에 「구분」 열 — 저점수/부정 의견/저점수·부정 의견). 포털 `VOC_NEG_CATS` 와 같은 목록이어야 한다. 포털 `vocKey`·`VOC_REASONS` 를 바꾸면 fs-talk `tests/voc_followup.js` 와 이 저장소 `tests/test_voc_lowfu.js` 의 고정값을 같이 고친다.
   - 사라지면 조용히 멈추는 것들(`tests/test_crm_folder.js` 가 함수 존재까지 확인): CRM 폴더 읽기·변환 캐시, CRM 자동 가져오기(2시간), PC 업로드 입구, 허브 시트 읽기, 6분 한도 대응 단계 실행.
 
 ## 데이터 안전 (가장 중요)

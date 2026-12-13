@@ -2848,8 +2848,15 @@ const LOWFU = {
 const VOC_REASONS = ['조치 지연', '재방문 발생', '부품 수급', '설명·안내 부족',
                      '장비 상태', '응대 태도', '고객 착오', '기타'];
 
-const LOWFU_HEAD = ['응답일시', '기관명', '담당FSR', '팀', '최저점', '신속', '전문', '응대',
+const LOWFU_HEAD = ['응답일시', '기관명', '담당FSR', '팀', '구분', '최저점', '신속', '전문', '응대',
                     '서술형 의견', '처리상태', '사유', '조치 내용', '기록자', '완료일시', '키'];
+const LOWFU_WIDTH = [140, 170, 80, 90, 120, 55, 50, 50, 50, 320, 80, 110, 360, 80, 140, 90];
+
+/* 2026-12-14 사용자 요청 「부정적인 서술형 의견도 담기게」: 점수가 기준보다 높아도 서술형응답 「분류」가
+ * 아래 값이면 후속 조치 대상이다. 포털 index.html 의 VOC_NEG_CATS 와 같아야 한다(포털은 Firebase voc[].cat 으로 판정).
+ * 분류 열은 수동 보정(검수결과 '오분류' + 조치 내용에 올바른 분류)이 이미 반영된 값이고,
+ * '오분류'인데 올바른 분류를 안 적은 건은 공개 대시보드 내보내기와 같이 뺀다. */
+const VOC_NEG_CATS = ['개선요청', '🚨 심각(즉시조치)', '심각'];
 
 /* 포털 vocKey 와 같은 해시(FNV-1a 32bit → base36).
  * 포털: [r.fsr, r.org, r.ts].join('|') — 순서·구분자·공백까지 같아야 맞는다.
@@ -2865,8 +2872,33 @@ function vocKeyOf_(fsr, org, ts) {
   return 'v' + (h >>> 0).toString(36);
 }
 
-/* 정제데이터의 저점수 행을 뽑는다 — 판정은 응답 접수일 기준(isLowRow_)이라
- * 11/1 전 응답은 ≤2, 그 뒤는 ≤3 으로 센다. 보고서·대시보드와 같은 기준이다. */
+/* 서술형응답 시트에서 부정 분류(VOC_NEG_CATS)인 응답의 '담당FSR|응답일시' → 분류 */
+function negCatMap_(ss, fmt) {
+  const out = {};
+  const xs = ss.getSheetByName(SHEETS.TEXT);
+  if (!xs || xs.getLastRow() < 2) return out;
+  const xv = xs.getDataRange().getValues();
+  const xh = xv[0].map(String);
+  const xi = { ts: xh.indexOf('응답일시'), fsr: xh.indexOf('담당FSR'), cat: xh.indexOf('분류'),
+               review: xh.indexOf('검수결과'), action: xh.indexOf('조치 내용') };
+  if (xi.ts < 0 || xi.cat < 0 || xi.fsr < 0) return out;
+  for (let j = 1; j < xv.length; j++) {
+    const xr = xv[j];
+    const cat = String(xr[xi.cat] || '').trim();
+    if (VOC_NEG_CATS.indexOf(cat) < 0) continue;
+    if (xi.review >= 0) {
+      const rv = String(xr[xi.review]).trim();
+      if (rv === '오분류' && !manualClass_(rv, xi.action >= 0 ? xr[xi.action] : '')) continue;
+    }
+    const ts = fmt(xr[xi.ts]);
+    if (ts) out[String(xr[xi.fsr] || '').trim() + '|' + ts] = cat;
+  }
+  return out;
+}
+
+/* 정제데이터의 후속 조치 대상 행을 뽑는다.
+ *  · 저점수 — 판정은 응답 접수일 기준(isLowRow_)이라 11/1 전 응답은 ≤2, 그 뒤는 ≤3 으로 센다. 보고서·대시보드와 같은 기준이다.
+ *  · 부정 의견 — 점수는 기준보다 높아도 서술형응답 분류가 부정(VOC_NEG_CATS)인 응답(2026-12-14). */
 function lowFollowRows_(ss) {
   const cs = ss.getSheetByName(SHEETS.CLEAN);
   if (!cs || cs.getLastRow() < 2) return [];
@@ -2880,17 +2912,21 @@ function lowFollowRows_(ss) {
   const fmt = v => (v instanceof Date)
     ? Utilities.formatDate(v, tz, 'yyyy-MM-dd HH:mm')
     : String(v || '').trim();
+  const neg = negCatMap_(ss, fmt);
   const out = [];
   for (let i = 1; i < vals.length; i++) {
     const r = vals[i];
-    if (!isLowRow_(r)) continue;
     const ts = fmt(r[c.ts]);
     if (!ts) continue;
     const org = String(r[c.org] || '').trim(), fsr = String(r[c.fsr] || '').trim();
+    const low = isLowRow_(r);
+    const isNeg = !!neg[fsr + '|' + ts] && !!String(r[c.comment] || '').trim();
+    if (!low && !isNeg) continue;
     const q1 = Number(r[c.q1]) || 0, q2 = Number(r[c.q2]) || 0, q3 = Number(r[c.q3]) || 0;
     out.push({
       key: vocKeyOf_(fsr, org, ts), ts: ts, org: org, fsr: fsr,
       team: String(r[c.team] || '').trim(),
+      kind: low && isNeg ? '저점수·부정 의견' : low ? '저점수' : '부정 의견',
       low: Math.min(q1, q2, q3), q1: q1, q2: q2, q3: q3,
       comment: String(r[c.comment] || '').trim(),
     });
@@ -2915,13 +2951,15 @@ function fsTalkGet_(path) {
 function buildLowFollowSheet_(ss) {
   let sh = ss.getSheetByName(LOWFU.SHEET);
   if (!sh) sh = ss.insertSheet(LOWFU.SHEET);
-  if (sh.getLastRow() < 1 || String(sh.getRange(1, 1).getValue()) !== LOWFU_HEAD[0]) {
+  const head = sh.getLastRow() < 1 ? [] : sh.getRange(1, 1, 1, LOWFU_HEAD.length).getValues()[0].map(String);
+  if (head.join('|') !== LOWFU_HEAD.join('|')) {
+    // 처음이거나 열 구성이 바뀌었으면(2026-12-14 '구분' 열 추가) 통째로 다시 만든다 — 이 시트는 포털 기록의 거울이라 다음 동기화가 다시 채운다
     sh.clear();
     sh.getRange(1, 1, 1, LOWFU_HEAD.length).setValues([LOWFU_HEAD])
       .setFontWeight('bold').setBackground('#003087').setFontColor('#FFFFFF');
     sh.setFrozenRows(1);
-    [140, 170, 80, 90, 55, 50, 50, 50, 320, 80, 110, 360, 80, 140, 90]
-      .forEach((w, i) => sh.setColumnWidth(i + 1, w));
+    try { sh.showColumns(1, LOWFU_HEAD.length + 1); } catch (e) {}   // 예전 '키' 열 숨김을 푼다
+    LOWFU_WIDTH.forEach((w, i) => sh.setColumnWidth(i + 1, w));
     sh.hideColumns(LOWFU_HEAD.length);   // '키'는 대조용이라 평소에는 숨긴다
   }
   return sh;
@@ -2938,7 +2976,7 @@ function syncLowFollowFromPortal_() {
 
   const want = rows.map(r => {
     const f = fu[r.key] || {};
-    return [r.ts, r.org, r.fsr, r.team, r.low, r.q1, r.q2, r.q3, r.comment,
+    return [r.ts, r.org, r.fsr, r.team, r.kind, r.low, r.q1, r.q2, r.q3, r.comment,
             label[f.s] || '미확인', f.r || '', f.t || '', f.by || '', when(f.at || 0), r.key];
   });
 
@@ -2957,7 +2995,7 @@ function syncLowFollowFromPortal_() {
     changed++;
   }
 
-  const done = want.filter(r => r[9] === '조치 완료').length;
+  const done = want.filter(r => r[10] === '조치 완료').length;
   return { total: want.length, done: done, changed: changed };
 }
 
