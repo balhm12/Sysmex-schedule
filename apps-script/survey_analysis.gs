@@ -1179,6 +1179,110 @@ function updateFormFsrDropdown() {
   alert_('✅ 폼의 엔지니어 드롭다운이 ' + names.length + '명 실명으로 교체되었습니다.');
 }
 
+/* ====== 기관명 오입력 막기 — 폼 응답 검증 (2026-12-17) ======
+ * 기관명이 자유 입력이라 "@" 한 글자짜리 응답도 그대로 저장된다.
+ * 2026-12-12 에 실제로 들어왔고(저점수 응답이었다) 어느 기관인지 알 수 없어
+ * 담당 FSR·장비군·업무 형태로 CRM 방문 기록을 뒤져야 했다.
+ *
+ * 기관을 드롭다운으로 고르게 하지 못하는 이유: Google Forms 의 선택 목록에는 검색이
+ * 없어서 기관명DB 3,000여 곳을 넣으면 고객이 스크롤로 찾아야 한다. 그래서 자유 입력은
+ * 그대로 두고 "한글·영문 글자가 3자 이상"만 요구한다.
+ *
+ * 패턴은 세 글자가 **붙어 있지 않아도** 통과한다. 실제 기관명에 "동탄삼성 365",
+ * "대구 W병원", "the큰병원(김해)" 처럼 띄어쓰기·숫자·괄호가 섞인 표기가 많아,
+ * 붙어 있는 세 글자를 요구하면 정상 응답이 막혀 응답 자체를 잃는다.
+ * 막히는 것은 글자가 3개가 안 되는 입력뿐이다 — "@", ".", "123", 자모만 쓴 "ㅇㅇ"
+ * (자모 ㄱ-ㅎ·ㅏ-ㅣ 는 [가-힣] 에 들어가지 않는다), "병원"(2자).
+ *
+ * 검증에 걸리면 응답자 화면에 ORG_NAME_HELP 가 빨간 글씨로 뜨고, 고치기 전에는
+ * 제출되지 않는다. 이미 저장된 응답에는 영향이 없다. */
+const ORG_NAME_PATTERN = '[가-힣A-Za-z].*[가-힣A-Za-z].*[가-힣A-Za-z]';
+const ORG_NAME_HELP = '기관명을 3글자 이상 정확히 입력해 주세요. (예: 서울성모병원)';
+
+/* 기존 응답 중 이 규칙에 걸리는 기관명을 세어 돌려준다(검증을 걸기 전 확인용).
+ * 정상 기관명이 막히는지 사람이 눈으로 보고 결정하게 하는 것이 목적이라,
+ * 걸리는 값의 예시도 함께 돌려준다. 시트는 읽기만 한다. */
+function orgNameBadRows_(ss) {
+  const sh = findResponseSheet_(ss);
+  if (!sh || sh.getLastRow() < 2) return { total: 0, bad: [] };
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  let col = -1;
+  for (let i = 0; i < head.length; i++) if (head[i].indexOf('기관명') !== -1) { col = i + 1; break; }
+  if (col === -1) return { total: 0, bad: [], noCol: true };
+
+  const vals = sh.getRange(2, col, sh.getLastRow() - 1, 1).getValues();
+  const re = new RegExp(ORG_NAME_PATTERN);
+  const bad = [];
+  let total = 0;
+  for (let i = 0; i < vals.length; i++) {
+    const v = String(vals[i][0] || '').trim();
+    if (!v) continue;            // 빈 칸은 이 검증의 대상이 아니다(필수 여부는 폼 설정)
+    total++;
+    if (!re.test(v)) bad.push({ row: i + 2, v: v });
+  }
+  return { total: total, bad: bad, col: col };
+}
+
+/* 폼 기관명 문항에 입력 검증을 건다. 걸기 전에 기존 응답을 같은 규칙으로 검사해
+ * 사람이 확인하고 결정하게 한다. */
+function setOrgNameValidation() {
+  if (!CONFIG.FORM_EDIT_URL) {
+    alert_(
+      '폼 편집 URL이 설정되지 않았습니다.\n\n' +
+      '코드 상단 CONFIG.FORM_EDIT_URL에 폼 편집 주소를 입력 후 다시 실행하세요.');
+    return;
+  }
+  const form = FormApp.openByUrl(CONFIG.FORM_EDIT_URL);
+  const item = form.getItems(FormApp.ItemType.TEXT)
+    .find(it => it.getTitle().indexOf('기관명') !== -1);
+  if (!item) {
+    alert_(
+      '폼에서 "기관명" 단답형 문항을 찾지 못했습니다.\n\n' +
+      '문항 제목에 "기관명"이 들어가는지, 단답형(짧은 답변)인지 확인해 주세요.');
+    return;
+  }
+
+  const chk = orgNameBadRows_(SpreadsheetApp.getActiveSpreadsheet());
+  let msg = '기관명 칸에 아래 규칙을 걸까요?\n\n' +
+    '· 한글 또는 영문 글자가 3자 이상 있어야 제출됩니다.\n' +
+    '· 띄어쓰기·숫자·괄호가 섞여 있어도 통과합니다 (예: "동탄삼성 365", "대구 W병원").\n' +
+    '· 막히는 입력: "@", ".", "123", "ㅇㅇ", "병원"\n\n' +
+    '오류 문구: ' + ORG_NAME_HELP + '\n\n';
+  if (chk.noCol) {
+    msg += '※ 응답 시트에서 기관명 열을 찾지 못해 기존 응답은 검사하지 못했습니다.\n\n';
+  } else {
+    msg += '기존 응답 ' + chk.total + '건 중 이 규칙에 걸리는 응답: ' + chk.bad.length + '건\n';
+    if (chk.bad.length) {
+      msg += chk.bad.slice(0, 10).map(b => '  · ' + b.row + '행: "' + b.v + '"').join('\n') + '\n';
+      if (chk.bad.length > 10) msg += '  · 외 ' + (chk.bad.length - 10) + '건\n';
+      msg += '\n걸리는 값이 정상 기관명이면 규칙을 걸지 마시고 알려 주세요.\n' +
+             '(이미 저장된 응답은 지워지지 않습니다 — 앞으로 들어올 응답에만 적용됩니다.)\n\n';
+    } else {
+      msg += '→ 정상 기관명이 막히는 경우는 없습니다.\n\n';
+    }
+  }
+
+  let ok = true;
+  try {
+    const ui = SpreadsheetApp.getUi();
+    ok = ui.alert('기관명 입력 검증', msg, ui.ButtonSet.YES_NO) === ui.Button.YES;
+  } catch (e) {
+    Logger.log(msg);   // 편집기 ▶실행·트리거에는 화면이 없다 — 그대로 적용한다
+  }
+  if (!ok) { alert_('취소했습니다. 폼은 그대로입니다.'); return; }
+
+  item.asTextItem().setValidation(
+    FormApp.createTextValidation()
+      .setHelpText(ORG_NAME_HELP)
+      .requireTextContainsPattern(ORG_NAME_PATTERN)   // Contains = 문자열 안에서 찾기
+      .build());
+
+  alert_(
+    '✅ 기관명 칸에 입력 검증을 걸었습니다.\n\n' +
+    '폼 미리보기에서 "@" 를 넣고 제출해 막히는지 확인해 보세요.\n' +
+    '해제하려면 폼 편집 화면 → 기관명 문항 → ⋮ → "응답 확인"을 끄면 됩니다.');
+}
+
 /* ====== 응답 후 확인 메시지 설정 (선택 기능) ======
  * Google Forms 기본 메시지("응답이 기록되었습니다") 대신
  * 고객에게 감사 인사를 명확히 전달하기 위해 커스텀 메시지를 지정합니다. */
@@ -3638,6 +3742,7 @@ function onOpen() {
     .addSeparator()
     .addItem('폼 FSR 드롭다운 실명 교체', 'updateFormFsrDropdown')
     .addItem('응답 확인 메시지 설정', 'setFormConfirmationMessage')
+    .addItem('폼 기관명 입력 검증 걸기', 'setOrgNameValidation')
     .addItem('CRM 방문건수 가져오기', 'importCrmVisits')
     .addItem('CRM 폴더 지정… (Drive 폴더 이름 또는 URL)', 'setCrmFolder')
     .addItem('CRM 자동 가져오기 켜기 (2시간마다 새 파일 확인)', 'installAutoCrmTrigger')
