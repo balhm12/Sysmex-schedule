@@ -3178,10 +3178,10 @@ function renderLoad(){
   var cols = [['#',null],['이름','name'],['팀','team'],['직급','grade'],['부하도','idx'],['구간','band']].concat(on.map(function(a){ return [a.label, 'z_'+a.k]; })).concat([['주요 요인','main']]);
   var fv = function(a, v){ return v == null ? '-' : a.k === 'score' || a.k === 'ot' ? fmt1(v) : fmt(Math.round(v)); };
   var T = document.getElementById('ldTable');
-  T.innerHTML = '<thead><tr>'+cols.map(function(c){ var num = c[1] === 'idx' || /^z_/.test(c[1]||''); return '<th'+(c[1]?' data-k="'+c[1]+'" style="cursor:pointer"':'')+(num?' class="num"':'')+'>'+c[0]+(c[1]===key?(dir<0?' ▼':' ▲'):'')+'</th>'; }).join('')+'</tr></thead><tbody>'+
+  T.innerHTML = '<thead><tr>'+cols.map(function(c){ var num = c[1] === 'idx' || /^z_/.test(c[1]||''); return '<th'+(c[1]?' data-k="'+c[1]+'" style="cursor:pointer"':'')+(num?' class="num"':'')+(/^z_/.test(c[1]||'')?' data-x2="Z"':'')+'>'+c[0]+(c[1]===key?(dir<0?' ▼':' ▲'):'')+'</th>'; }).join('')+'</tr></thead><tbody>'+
     rows.map(function(r,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td><span style="color:'+TEAM_COLOR[r.team]+';font-weight:700">'+esc(DATA.team_short[r.team]||r.team)+'</span></td><td>'+esc(r.grade)+'</td>'+
       '<td class="num"><b>'+fmt1(r.idx)+'</b></td><td><span class="ldb ld'+(r.band==='고부하'?'h':r.band==='저부하'?'l':'m')+'">'+r.band+'</span></td>'+
-      on.map(function(a){ var v = r.p.v[a.k], z = r.p.z[a.k]; return '<td class="num">'+fv(a, v)+'<small class="ldz">'+(v==null?'자료 없음':(z>=0?'+':'−')+Math.abs(z).toFixed(2))+'</small></td>'; }).join('')+
+      on.map(function(a){ var v = r.p.v[a.k], z = r.p.z[a.k]; return '<td class="num" data-xv="'+(v==null?'':fv(a, v))+'" data-xz="'+(v==null||z==null?'':(+z).toFixed(2))+'">'+fv(a, v)+'<small class="ldz">'+(v==null?'자료 없음':(z>=0?'+':'−')+Math.abs(z).toFixed(2))+'</small></td>'; }).join('')+
       '<td style="color:var(--text-muted)">'+(r.main||'-')+'</td></tr>'; }).join('')+'</tbody>';
   T.querySelectorAll('th[data-k]').forEach(function(th){ th.addEventListener('click', function(){ var k = th.getAttribute('data-k'); if (state.ldSort === k) state.ldDir = -(state.ldDir||-1); else { state.ldSort = k; state.ldDir = k === 'name' || k === 'team' || k === 'grade' || k === 'band' || k === 'main' ? 1 : -1; } renderLoad(); }); });
 }
@@ -6498,6 +6498,12 @@ function xHead(el){ const H=[...document.querySelectorAll('h2,h3,h4')].filter(h=
   for(const h of H){ if(h.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING||h.contains(el)) best=h; else break; }
   return best?(xHT(best)||'표'):'표'; }
 const xNum=t=>{ const m=String(t).trim().replace(/\s+/g,' ').match(/^([▲▼+\-−]?\s?)([\d,]+(?:\.\d+)?)\s*(%|%p|건|분|대|명|시간|곳|배)?$/); if(!m) return t; const v=parseFloat(m[2].replace(/,/g,''))*(/[−\-▼]/.test(m[1])?-1:1); return isNaN(v)?t:v; };
+/* 2026-12-17: 값과 작은 숫자(Z점수 등)가 한 칸에 붙어 「361.1+2.06」처럼 나가던 것 — 칸에 data-xv(값)·data-xz(Z)가 있으면 두 열로,
+   머리글에 data-x2 가 있으면 「제목」「제목 Z」 두 열로 나눈다. 정렬 표시(▲▼)는 머리글에서 뺀다 */
+const xCell=c=>{ const t=c.textContent.replace(/\s+/g,' ').trim();
+  if(c.tagName==='TH'){ const h=t.replace(/\s*[▲▼]$/,''); return c.hasAttribute('data-x2')?[h,h+' '+c.getAttribute('data-x2')]:[h]; }
+  if(c.hasAttribute('data-xv')){ const z=c.getAttribute('data-xz'); return [c.getAttribute('data-xv')||'자료 없음', z===''?'':+z]; }
+  return [t]; };
 function xCollect(){
   const items=[], seen=new Set();
   document.querySelectorAll('.ovkpi, table, canvas, svg.wlsvg, #ovBox svg, .ovhb, .ovpro, .ovhl, .dsmix, .health').forEach(el=>{ if(!xVisible(el)) return;
@@ -6506,7 +6512,7 @@ function xCollect(){
     if(el.matches('.dsmix')){ const par=el.parentElement; if(seen.has(par)) return; seen.add(par); const R=[...par.querySelectorAll(':scope>.dsmix')].map(m=>[((m.querySelector('.ovhn')||{}).textContent||'').trim(),[...m.querySelectorAll('.dsmt i')].map(i=>i.getAttribute('title')||i.textContent).join(' · '),((m.querySelector('.ovhv')||{}).textContent||'').trim()]); if(R.length) items.push({k:'tbl',t:xHead(par),rows:[['항목','구성','합계'],...R]}); return; }
     if(el.matches('.ovkpi')){ const c=[...el.querySelectorAll('.ovkc')].filter(xVisible); if(c.length) items.push({k:'kpi',t:xHead(el),rows:c.map(x=>[ (x.querySelector('.ovl')||{}).childNodes?[...x.querySelector('.ovl').childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim():'', ((x.querySelector('.ovv')||{}).textContent||'').trim(), ((x.querySelector('.ovt')||{}).textContent||'').trim(), ((x.querySelector('.ovd')||{}).textContent||'').trim()])}); return; }
     if(el.matches('.ovpro')){ const c=[...el.querySelectorAll('.ovpc')]; if(c.length) items.push({k:'kpi',t:xHead(el),rows:c.map(x=>[((x.querySelector('.ovl')||{}).textContent||'').trim(),((x.querySelector('.ovv')||{}).textContent||'').trim(),((x.querySelector('.ovh')||{}).textContent||'').trim(),''])}); return; }
-    if(el.matches('table')){ if(el.closest('.ovkpi')) return; const rows=[...el.rows].filter(r=>xVisible(r)||r.parentElement.tagName==='THEAD').map(r=>[...r.cells].map(c=>c.textContent.replace(/\s+/g,' ').trim())).filter(r=>r.some(x=>x)); if(rows.length>1) items.push({k:'tbl',t:xHead(el),rows}); return; }
+    if(el.matches('table')){ if(el.closest('.ovkpi')) return; const rows=[...el.rows].filter(r=>xVisible(r)||r.parentElement.tagName==='THEAD').map(r=>[...r.cells].flatMap(xCell)).filter(r=>r.some(x=>x!=='')); if(rows.length>1) items.push({k:'tbl',t:xHead(el),rows}); return; }
     if(el.matches('.ovhb')){ const par=el.parentElement; if(seen.has(par)) return; seen.add(par); const R=[...par.querySelectorAll(':scope>.ovhb')].filter(xVisible).map(b=>[((b.querySelector('.ovhn')||{}).textContent||'').trim(),((b.querySelector('.ovhv')||{}).textContent||'').trim()]); if(R.length) items.push({k:'tbl',t:xHead(par),rows:[['항목','값'],...R]}); return; }
     if(el.width<40||el.height<40) return; items.push({k:'img',t:xHead(el),el}); });
   return items; }
