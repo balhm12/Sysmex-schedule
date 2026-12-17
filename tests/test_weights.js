@@ -51,4 +51,11 @@ ok(html.includes("const WGT_ALL='2000-01'") && /name="wgtScope" value="all" chec
 ok(/for\(const k of others\)\{ await fb\('weights\/items\/'\+k,\{method:'PUT',body:'null'\}\)/.test(html), '월별 설정은 한 건씩 지움(통째 쓰기 없음)');
 const rules = require('fs').readFileSync(__dirname + '/../firebase/database.rules.stage3.json', 'utf8');
 ok(new RegExp(JSON.parse('"' + rules.match(/\$m\.matches\(\/(.+?)\/\)/)[1].replace(/\\/g, '\\\\') + '"')).test('2000-01'), '규칙이 2000-01 키를 받음');
+// 9) 적용 전후 비교(2026-12-17) — 바뀐 묶음 하나씩만 남긴 설정으로 돌린 변화를 더하면 전체 변화와 같다(점수가 가중치에 비례)
+{ const S3 = ['2026-10', '2026-11', '2026-12'], base = score(run([], S3), '가명A'), all = score(run(WA, S3), '가명A');
+  const pS = score(run([{ from: '2000-01', score: { '고장 수리': 4 }, grade: {} }], S3), '가명A') - base;
+  const pP = score(run([{ from: '2000-01', score: { 'PM': 1 }, grade: {} }], S3), '가명A') - base;
+  const pG = score(run([{ from: '2000-01', score: {}, grade: { T3: 0.5 } }], S3), '가명A') - base;
+  ok(Math.abs(pS + pP + pG - (all - base)) < 1e-9, '업무별 변화 합 = 전체 변화'); }
+ok(/function openWcmp\(\)/.test(html) && /wcmpRun\(S,\[\]\)/.test(html) && /class="wgtctab sub" onclick="openWcmp\(\)"/.test(html), '적용 전후 비교 = 기본값과 지금 설정으로 buildProdData 두 번, 가중치 상자에 버튼');
 console.log('test_weights: OK (' + pass + '개 확인)');
