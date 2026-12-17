@@ -42,4 +42,13 @@ ok(JSON.stringify(L.map(x => x.from)) === '["2026-11","2026-12"]', '시작월 �
 ok(L[1].score.PM === 1 && L[1].grade.T3 === 0.5 && L[0].grade && Object.keys(L[0].grade).length === 0, '값 보존·빈 직급은 빈 객체');
 ok(parseWeights(null).length === 0 && parseWeights({}).length === 0 && parseWeights([{ from: '2026-12', score: { PM: 2 } }])[0].score.PM === 2, '없음·빈 값·배열');
 ok(score(run(L, ['2026-12']), '가명A') === R2(4.5 + 1.5), '엔진 형식 → 계산 (' + score(run(L, ['2026-12']), '가명A') + ')');
+// 8) 「전체 기간」(2026-12-17) = 시작월 2000-01 한 건 → 모든 달에 새 값, 엔진도 같은 키로 읽음
+const WA = [{ from: '2000-01', score: { '고장 수리': 4, 'PM': 1 }, grade: { T3: 0.5 } }];
+ok(score(run(WA, ['2026-10', '2026-11', '2026-12']), '가명A') === R2(4.5 * 3 + 1.5 * 2), '전체 기간은 지난 달까지 새 값');
+ok(parseWeights({ items: { '2000-01': WA[0] } })[0].from === '2000-01', '엔진이 전체 기간 키를 읽음');
+const html = require('fs').readFileSync(__dirname + '/../fsg-kpi.html', 'utf8');
+ok(html.includes("const WGT_ALL='2000-01'") && /name="wgtScope" value="all" checked/.test(html), '설정 창 기본 = 전체 기간');
+ok(/for\(const k of others\)\{ await fb\('weights\/items\/'\+k,\{method:'PUT',body:'null'\}\)/.test(html), '월별 설정은 한 건씩 지움(통째 쓰기 없음)');
+const rules = require('fs').readFileSync(__dirname + '/../firebase/database.rules.stage3.json', 'utf8');
+ok(new RegExp(JSON.parse('"' + rules.match(/\$m\.matches\(\/(.+?)\/\)/)[1].replace(/\\/g, '\\\\') + '"')).test('2000-01'), '규칙이 2000-01 키를 받음');
 console.log('test_weights: OK (' + pass + '개 확인)');
