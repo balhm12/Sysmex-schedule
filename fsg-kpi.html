@@ -1075,6 +1075,41 @@ html[data-theme=dark] .ogcaution{background:#3a1f1f;border-color:#E7413E88}html[
 /* 2026-12-06 작업지시서 03: Overview 업무 유형 표는 건수·비율·증감만(비교 기간 비율 열 숨김) */
 #ov .ovmxtb .ovmxp{display:none}
 #ov .ovmix{margin-top:14px}
+/* 새 CRM 올리기 (2026-12-18) */
+.drop.ncrm{grid-column:1/-1;border-style:solid;border-color:var(--primary);background:var(--surface)}
+.ncrm .nhead{display:flex;gap:6px 10px;align-items:baseline;flex-wrap:wrap}
+.ncrm .ntag{font-size:12px;font-weight:700;color:#fff;background:var(--primary);border-radius:4px;padding:1px 8px}
+.ncrm .nhint{font-size:12.5px;color:var(--muted)}
+.nslots{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.nslots:empty{display:none}
+.nslot{border:1px solid var(--border);border-radius:6px;padding:10px 12px;background:var(--card);min-width:0}
+.nslot .k{font-size:12px;color:var(--muted)}.nslot .n{font-weight:700;font-size:14px;margin:2px 0}
+.nslot .f{font-size:12px;color:var(--text);overflow-wrap:anywhere}
+.nslot.ok{border-color:#9FD3A4;background:var(--good-bg)}.nslot.miss{border-style:dashed}
+.nslot .req{font-size:11px;font-weight:700;border-radius:3px;padding:0 6px;margin-left:4px;background:var(--card);color:var(--muted)}
+.nslot .req.m{color:var(--primary)}
+.nres{margin-top:14px;border-top:1px solid var(--border);padding-top:12px;cursor:default}
+.nres h4{margin:0 0 8px;font-size:15px;color:var(--primary)}
+.nsum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.nsum div{background:var(--card);border:1px solid var(--border);border-top:3px solid var(--primary);padding:8px 10px}
+.nsum b{display:block;font-size:24px;font-weight:300;font-family:Arial,'Malgun Gothic',sans-serif;color:var(--primary)}
+.nsum span{font-size:12.5px;color:var(--muted)}
+.ntl{margin:14px 0 4px;font-size:12.5px;color:var(--muted)}
+.tline{display:flex;height:26px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:700}
+.tline>div{display:flex;align-items:center;justify-content:center;padding:0 6px;white-space:nowrap;overflow:hidden}
+.tline .o{flex:5;background:#C7E8FA;color:#0A3E73;justify-content:flex-start}
+.tline .x{flex:3;background:repeating-linear-gradient(135deg,#FDF1D8 0 6px,#F6DFA9 6px 12px);color:#8F5C06}
+.tline .n{flex:2;background:var(--primary);color:#fff}
+.tlab{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted);margin-top:3px}
+table.nchk{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+table.nchk th,table.nchk td{border-bottom:1px solid var(--grid);padding:7px 8px;text-align:left;vertical-align:top}
+table.nchk th{background:var(--tint);color:var(--primary);font-weight:700}
+table.nchk td.num,table.nchk th.num{text-align:right;font-family:Arial,sans-serif;white-space:nowrap}
+.nbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.nbtns button{min-height:44px;padding:9px 16px;font-size:14px;border-radius:4px;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.nbtns button.go{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
+.ovkc .ncx{display:block;margin-top:6px;font-size:12.5px;background:var(--warn-bg);color:var(--warn-t);border-radius:4px;padding:3px 8px;width:max-content;max-width:100%}
+@media (max-width:760px){.nslots,.nsum{grid-template-columns:1fr 1fr}table.nchk .hm{display:none}}
 </style>
 </head>
 <body>
@@ -1139,9 +1174,16 @@ html[data-theme=dark] .ogcaution{background:#3a1f1f;border-color:#E7413E88}html[
       <div class="st" id="stfSt">일반 직원 화면은 이름 없는 사본을 씁니다. 파일을 올릴 때마다 자동으로 갱신되며, 처음 한 번이나 갱신이 실패했을 때만 누르면 됩니다.</div></div>
   </div>
   <div class="drops">
-    <div class="drop" id="dropAct" tabindex="0" role="button" aria-label="약속/활동 파일 선택">
-      <b>CRM 약속/활동 내보내기 (필수)</b>
-      <p>파일명 예: 2. 모든 약속_활동_YYYY_MM_DD.xlsx. 끌어다 놓거나 눌러서 선택하세요.</p>
+    <div class="drop ncrm" id="dropNcrm" tabindex="0" role="button" aria-label="새 CRM 보고서 파일 선택 (여러 개)">
+      <div class="nhead"><b>새 CRM (Salesforce) 보고서</b><span class="ntag">2026-12-07부터</span>
+        <span class="nhint">A 작업주문·B 서비스 약속(필수), C 케이스·D 에러코드(선택) — 여러 파일을 한꺼번에 끌어다 놓거나 눌러서 고르면 열 이름을 보고 알아서 나눕니다. 이미 올린 기록과 합쳐집니다(같은 작업주문·같은 방문일은 새 파일 기준).</span></div>
+      <div class="nslots" id="ncSlots"></div>
+      <div class="st" id="stNcrm">선택된 파일 없음</div>
+      <div class="nres" id="ncRes" hidden></div>
+    </div>
+    <div class="drop" id="dropAct" tabindex="0" role="button" aria-label="기존 CRM 약속/활동 파일 선택">
+      <b>기존 CRM 약속/활동 내보내기 (필수)</b>
+      <p>파일명 예: 2. 모든 약속_활동_YYYY_MM_DD.xlsx. 끌어다 놓거나 눌러서 선택하세요. 2026-12-07 이후 기록은 새 CRM 과 겹치는 것(같은 날·같은 사람·같은 기관)만 새 CRM 쪽을 빼고 함께 씁니다.</p>
       <div class="st" id="stAct">선택된 파일 없음</div>
     </div>
     <div class="drop" id="dropSer" tabindex="0" role="button" aria-label="자산대장 파일 선택">
@@ -1171,6 +1213,7 @@ html[data-theme=dark] .ogcaution{background:#3a1f1f;border-color:#E7413E88}html[
     </div>
   </div>
   <input type="file" id="fAct" accept=".xlsx,.xls,.csv" hidden>
+  <input type="file" id="fNcrm" accept=".xlsx,.xls" multiple hidden>
   <input type="file" id="fSer" accept=".xlsx,.xls,.csv" hidden>
   <input type="file" id="fHr" accept=".xlsx,.xls,.csv" hidden>
   <input type="file" id="fGeo" accept=".json" hidden>
@@ -1416,6 +1459,7 @@ html[data-theme=dark] .ogcaution{background:#3a1f1f;border-color:#E7413E88}html[
    · 재방문율·FTFR: 거래처 단위, 종료 시각 기준 직전 14일 같은 S/N
        재방문 = 고장 수리 직전 14일에 고장 수리·PM / 분모 = 고장 수리 + PM
        FTFR 실패 = 고장 수리 직전 14일에 같은 Error 1 고장 수리 / 분모 = 고장 수리
+       새 CRM 고장 수리 중 에러가 없는 건(err = '~에러 미기록', 2026-12-18 사용자 결정)은 FTFR 분모·분자에서 뺀다. 재방문율에는 그대로 들어감
      거래처별 비율(소수 1자리)을 구해, 전체 기간 방문 3건 이상 거래처의 평균. 거래처의 팀 = 가장 많이 방문한 담당자의 팀 */
 function kpiCore(RAW, ROSTER, opt){
   opt = opt || {};
@@ -1435,7 +1479,7 @@ function kpiCore(RAW, ROSTER, opt){
       if (x && !seen[x] && memberTeam[x]){ seen[x] = 1; cr.push(x); } });
     rows.push({r:r, t:r.t, e:r.e, mk:mkOf(r.t), purpose:purpose, credits:cr, acct:r.acct, sn:r.sn, own:r.own,
       err:(r.err||'').trim().toLowerCase(), dur:(r.e != null && (r.e-r.t)/60000 >= 0 && (r.e-r.t)/60000 <= 500) ? (r.e-r.t)/60000 : null,
-      AD:null, AE:null, inRec:false});
+      AD:null, AE:null, inRec:false, noErr:(r.err||'').trim() === '~에러 미기록'});
   });
   /* 재방문·FTFR 플래그 (종료 시각 기준) */
   var bySn = {}, W14 = 14*86400000;
@@ -1448,7 +1492,7 @@ function kpiCore(RAW, ROSTER, opt){
       for (var i=0;i<l.length;i++){ var o = l[i]; if (o === x || !(o.e >= ws && o.e < x.e)) continue;
         if (o.purpose === '고장 수리' || o.purpose === 'PM') ad = 1;
         if (o.purpose === '고장 수리' && o.err === x.err) ae = 1; }
-      x.AD = ad; x.AE = ae;
+      x.AD = ad; x.AE = x.noErr ? null : ae;
     });
   });
   /* 거래처 → 팀 (담당자 기준 최다 방문 팀), 거래처별 기록 */
@@ -1467,7 +1511,7 @@ function kpiCore(RAW, ROSTER, opt){
   function rnd(x, d){ var k = Math.pow(10, d), n = x*k, f = Math.floor(n), r = n - f;
     if (Math.abs(r - 0.5) < 1e-9) return (f % 2 === 0 ? f : f + 1)/k; return Math.round(n)/k; }
   function rates(list){ var dRv=0, nRv=0, dF=0, nB=0;
-    list.forEach(function(e){ if (e.purpose==='고장 수리'||e.purpose==='PM') dRv++; if (e.AD===1) nRv++; if (e.purpose==='고장 수리') dF++; if (e.AE===1) nB++; });
+    list.forEach(function(e){ if (e.purpose==='고장 수리'||e.purpose==='PM') dRv++; if (e.AD===1) nRv++; if (e.purpose==='고장 수리' && !e.noErr) dF++; if (e.AE===1) nB++; });
     return {revisit: dRv ? nRv/dRv : null, ftfr: dF ? (dF-nB)/dF : null, n_rv: dRv}; }
   var eligible = [];   // 전체 기간 방문 3건 이상 거래처
   acctRecs.forEach(function(list, a){ if (rates(list).n_rv >= 3) eligible.push(a); });
@@ -3444,6 +3488,7 @@ function errKey(e){
 let GEO=null;   /* 이동거리 좌표 — 관리자 업로드(암호화) */
 let EQD=null;   /* 담당기관 관리표(담당자·기관·장비 수) — 관리자 업로드(암호화) */
 let RAW=null, SERIAL=null, HRDATA=null, SRC={act:'', ser:null, hr:null, at:null, embedded:false};
+let RAW_ACT=null, NCRM=null, NCI=null, NC_PEND=null;   /* 기존 CRM 원본 · 새 CRM 저장본 · 새 CRM 요약(직원용 사본에도 넣음) · 올리기 전 확인 중인 새 CRM */
 let D=null;   // 가공 결과
 
 function decodeEmbed(E){
@@ -3481,7 +3526,7 @@ function shiftMonth(mk,n){let [y,m]=mk.split('-').map(Number);m+=n;while(m<1){m+
 
 /* CRM에는 앞으로 잡힌 약속(예정)도 들어 있다 → CRM 추출일(파일명) 끝까지만 쓴다.
    파일명에서 날짜를 못 찾으면 올린 날, 그것도 없으면 오늘(한국 시간). t는 벽시계 시각을 UTC ms로 둔 값 */
-function dataCutoff(){ return staffCutOf(SRC.act, SRC.at); }   /* 계산은 staffCutOf 한 곳(PC 올리기 프로그램도 같은 함수를 쓴다) */
+function dataCutoff(){ const a=staffCutOf(SRC.act, SRC.at); return (NCI&&NCI.cut&&NCI.cut.t>a.t)?NCI.cut:a; }   /* 계산은 staffCutOf 한 곳(PC 올리기 프로그램도 같은 함수를 쓴다). 새 CRM 을 올렸으면 그 올린 날(NCI.cut)이 더 늦을 때 그것 */
 function prepare(){
   const CUT=dataCutoff(); const RAWC=RAW.filter(r=>r.t==null||r.t<CUT.t);
   const assetAcct = SERIAL? new Set(SERIAL.filter(s=>s.state==='사용').map(s=>s.acct)) : null;
@@ -3494,13 +3539,13 @@ function prepare(){
   for(const x of CORE.rows){ const r=x.r;
     const internal=INTERNAL.has(r.acct); if(internal) excl.internal++;   // 집계에는 포함, 기관 표에서만 제외
     const model=modelOf(r.prod,r.subj);
-    const ek=errKey(r.err);
+    const nerr=x.noErr, ek=nerr?'미기재':errKey(r.err);
     if(ek!=='미기재'&&ek!=='others'){const disp=r.err.trim().replace(/^\*+/,'');(errDisp[ek]=errDisp[ek]||{})[disp]=((errDisp[ek]||{})[disp]||0)+1;}
     const ct=x.credits.map(n=>CORE.memberTeam[n]);
     const o={t:r.t, e:r.e, dur:x.dur, ok:true, done:r.st==='완료됨', purp:x.purpose||'미기재',
       own:r.own, credits:x.credits, cteams:ct, team:CORE.memberTeam[r.own]||ct[0]||null, atm:CORE.acctTeam(r.acct),
       acct:r.acct, sn:r.sn, model, fam:famOf(model), ser:seriesOf(r.prod),
-      ek, err:(r.err||'').trim(), ft:r.ft||'', mk:mkey(r.t), fail:x.AE===1?1:0, rv:x.AD===1?1:0, rec:x.inRec, internal};
+      ek, err:nerr?'':(r.err||'').trim(), ft:r.ft||'', mk:mkey(r.t), fail:x.AE===1?1:0, rv:x.AD===1?1:0, rec:x.inRec, internal, noErr:nerr, ts:r.ts?1:0};
     rows.push(o); if(r.t>maxT) maxT=r.t; if(r.t<minT) minT=r.t;
   }
   const ed={}; for(const k in errDisp){ed[k]=Object.entries(errDisp[k]).sort((a,b)=>b[1]-a[1])[0][0];}
@@ -3588,11 +3633,11 @@ function prevPeriod(p){
 function stats(months, team){
   /* 건수·MTTR = 인정 인원 수만큼(담당자+필수 참석자, 로스터 인원) — 부서원 탭과 같은 기준.
      팀을 고르면 그 팀 인원 몫만 센다. 재방문율·FTFR = kpiCore 거래처 평균. */
-  const inP=mPred(months); const s={total:0,rep:0,pm:0,cal:0,calR:0,durS:0,durN:0,repD:0,pmD:0,instD:0,calD:0,repRows:0};
+  const inP=mPred(months); const s={total:0,rep:0,pm:0,cal:0,calR:0,durS:0,durN:0,repD:0,pmD:0,instD:0,calD:0,repRows:0,nerr:0,nts:0};
   for(const o of D.rows){
     if(!inP(o.mk,o.t)) continue;
     const n=team? o.cteams.filter(t=>t===team).length : o.credits.length;
-    if(o.purp==='고장 수리'&&(!team||o.atm===team)) s.repRows++;
+    if(o.purp==='고장 수리'&&(!team||o.atm===team)){ s.repRows++; if(o.noErr) s.nerr++; if(o.ts) s.nts++; }
     if(!n) continue;
     if(o.done){ if(o.purp==='고장 수리') s.repD+=n; else if(o.purp==='PM') s.pmD+=n; else if(o.purp==='장비 설치'||o.purp==='장비 이전 설치') s.instD+=n; else if(o.purp==='Calibration') s.calD+=n; }
     s.total+=n;
@@ -3716,7 +3761,7 @@ function render(){
   { const lab2=pp.label, cmpN=lab2;
     const dN=(c,v,u,dec)=>{ if(c==null||v==null) return lab2+' 비교 자료 없음'; const d=c-v; if(Math.abs(d)<(dec?0.05:0.5)) return lab2+'과 같음'; return lab2+' 대비 '+(d>0?'▲ ':'▼ ')+(dec?Math.abs(d).toFixed(dec):fmt(Math.abs(d)))+u; };
     const q=OV_K.slice(0,3).map(o=>{ const v=cur[o.k], st=ovSt(o,v);
-      return `<div class="ovkc st"><span class="ovl">${o.n}${st.chip?`<span class="ovchip ${st.st}">${st.chip}${o.k==='ftfr'&&prov?' · 잠정':''}</span>`:''}</span><span class="ovv">${ovF(o,v)}<small>${o.u}</small></span><span class="ovt">목표 ${o.tl()} · ${ovGap(o,v)}${(o.k==='rev'||o.k==='ftfr')&&cur.rvAccts!=null?` · 거래처 ${fmt(cur.rvAccts)}곳 평균`:''}</span><span class="ovd">${ovDelta(o,v,prv[o.k],lab2)}</span><span class="ovh">${o.h}</span></div>`; }).join('');
+      return `<div class="ovkc st"><span class="ovl">${o.n}${st.chip?`<span class="ovchip ${st.st}">${st.chip}${o.k==='ftfr'&&prov?' · 잠정':''}</span>`:''}</span><span class="ovv">${ovF(o,v)}<small>${o.u}</small></span><span class="ovt">목표 ${o.tl()} · ${ovGap(o,v)}${(o.k==='rev'||o.k==='ftfr')&&cur.rvAccts!=null?` · 거래처 ${fmt(cur.rvAccts)}곳 평균`:''}</span><span class="ovd">${ovDelta(o,v,prv[o.k],lab2)}</span>${ncNote(o.k,cur)}<span class="ovh">${o.h}</span></div>`; }).join('');
     $('sqKpiQ').innerHTML=q;
     { const a=revSub(p.months,team), b=revSub(pp.months,team);
       const sub=(nm,v,vP,n,d,base,why)=>dsCell(nm,v==null?'-':f1(v),v==null?'':'%',
@@ -4578,7 +4623,7 @@ function renderInst(p, team){
     if(!ms.has(o.mk)) continue; if(team&&o.atm!==team) continue;
     const x=a[o.acct]=a[o.acct]||{name:o.acct,rep:0,pm:0,fail:0,sn:0,den:0,af:0,rd:0,tc:{},fc:{}};
     if(o.atm) x.tc[o.atm]=(x.tc[o.atm]||0)+1; x.fc[o.fam]=(x.fc[o.fam]||0)+1;
-    if(o.purp==='고장 수리'){x.rep++; if(o.rec){x.fail+=o.rv; x.den++; x.af+=o.fail; x.rd++;}} else if(o.purp==='PM'){x.pm++; if(o.rec) x.den++;} }
+    if(o.purp==='고장 수리'){x.rep++; if(o.rec){x.fail+=o.rv; x.den++; if(!o.noErr){x.af+=o.fail; x.rd++;}}} else if(o.purp==='PM'){x.pm++; if(o.rec) x.den++;} }
   const top=o=>{const e=Object.entries(o).sort((x,y)=>y[1]-x[1]);return e.length?e[0][0]:'-';};
   instRows=Object.values(a).map(x=>({name:x.name,team:top(x.tc),fam:top(x.fc),rep:x.rep,pm:x.pm,fail:x.fail,rate:x.den?x.fail/x.den*100:-1,ftfr:x.rd?(x.rd-x.af)/x.rd*100:-1,
     chronic:Object.values(rep12[x.name]||{}).filter(n=>n>=3).length}));
@@ -4705,6 +4750,219 @@ function parseSerial(buf){
   if(!out.some(s=>s.state==='사용')) throw new Error("상태가 '사용'인 장비를 찾지 못했습니다. Serial No 자산대장 내보내기인지 확인해 주세요.");
   return out;
 }
+/* ===== 새 CRM(Salesforce, 2026-12-07~) 보고서 → 기존 CRM 행 모양 (2026-12-18 사용자 결정 「제안대로」) =====
+   A 작업주문 + B 서비스 약속(필수), C 케이스·D 케이스 에러코드(선택)를 작업주문 × 방문일 1건 = 1행으로 바꾼다(아래 ncBuild 설명).
+   · 시각 = B 실제 시작·종료, 담당자 = 역할 「담당자」, 필수 참석자 = 「동반자」(교육생은 넣지 않음 = 점수 제외)
+   · 목적 = A 작업 대분류(NCRM_PURP, 없으면 레코드 유형), 거래처 = 고객사명, S/N = A Serial No(없으면 C 일련 번호), 에러 = D 에러코드(케이스 번호로 연결)
+   · 에러 없는 고장 수리 = NCRM_NOERR — kpiCore 가 FTFR 분모·분자에서 뺀다(재방문율에는 그대로)
+   · 저장(kpi-dashboard/ncrm, 암호화)은 행 열쇠(sa = 작업주문@방문일) 단위로 합친다 — 같은 열쇠는 새 파일이 덮되, 새 파일에 없는 에러·S/N 은 앞 값을 남긴다
+   · 기존 CRM 과 합칠 때(ncrmMerge): 같은 날·같은 사람(담당자/참석자)·같은 기관(또는 S/N)인 기존 기록이 있으면 새 CRM 쪽을 뺀다(기존 쪽에 Error 1 이 있음)
+   kpiCore·buildProdData 는 합친 행을 기존 CRM 행과 똑같이 다룬다. 새 CRM 행 표시: sa(작업주문@방문일), ts(실제 = 예약 시각) */
+const NCRM_FROM='2026-12-07', NCRM_NOERR='~에러 미기록';
+const NCRM_WHO=['작업 참여: 참여자','작업 참여: 참여자 이름','작업 참여: 서비스 리소스','작업 참여: 서비스 리소스 이름','작업 참여: 리소스','작업 참여: 리소스 이름','서비스 리소스: 이름','서비스 리소스 이름','참여자','참여자 이름'];
+const NCRM_PURP={'고장 수리':'고장 수리','장비 점검':'PM','Calibration':'Calibration','장비 설치':'장비 설치','장비 이전 설치':'장비 이전 설치','장비 철수':'장비 철수','기타':'기타','데이터 문제 해결':'고객 요청','학술 지원':'고객 요청','고객 교육':'고객 요청'};
+function ncMs(v){
+  if(v===''||v==null) return null; if(typeof v==='number') return Math.round((v-25569)*DAY);
+  const m=String(v).match(/(20\d\d)\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\.?\s*(?:(오전|오후|AM|PM)\s*)?(?:(\d{1,2}):(\d{2}))?/i);
+  if(!m) return toMs(v);
+  let h=m[5]==null?0:+m[5]; const ap=String(m[4]||'').toUpperCase();
+  if((ap==='오후'||ap==='PM')&&h<12) h+=12; if((ap==='오전'||ap==='AM')&&h===12) h=0;
+  return Date.UTC(+m[1],+m[2]-1,+m[3],h,m[6]==null?0:+m[6]);
+}
+function ncKind(h){ const has=n=>h.includes(n);
+  if(has('서비스 약속: 실제 시작')) return 'b';
+  if(has('작업주문: 작업 대분류')||has('작업주문: 작업 주문 번호')) return 'a';
+  if(has('에러코드')&&has('케이스 번호')) return 'd';
+  if(has('케이스 번호')&&(has('일련 번호')||has('제목'))) return 'c';
+  return null; }
+const ncNm=s=>String(s||'').replace(/\s+/g,'');
+const ncAc=s=>String(s||'').replace(/\(.*?\)|\[.*?\]|의료법인|재단법인|학교법인|사회복지법인|주식회사|\(주\)|\s+/g,'');
+const ncKey=v=>String(v==null?'':v).trim().replace(/^0+(?=\d)/,'');
+function ncDay(t){ return t==null?'':ymd(t); }
+function ncBuild(T){
+  if(!T.a||!T.b) throw new Error('A(작업주문)와 B(서비스 약속) 보고서가 모두 있어야 합니다'+(T.a?' — B 가 없습니다':T.b?' — A 가 없습니다':'')+'.');
+  const G=(t,names)=>{ const i=col(t.h,names,-1); return r=>i<0||r[i]==null?'':String(r[i]).trim(); };
+  const V=(t,names)=>{ const i=col(t.h,names,-1); return r=>i<0?null:r[i]; };
+  const A=T.a, B=T.b;
+  const a={part:G(A,['작업 참여: 작업 참여 번호']),wo:G(A,['작업주문: 작업 주문 번호']),rec:G(A,['작업주문: 작업 주문 레코드 유형']),cat:G(A,['작업주문: 작업 대분류']),
+    model:G(A,['작업주문: Model']),eqn:G(A,['작업주문: 대상 장비명']),sn:G(A,['작업주문: Serial No']),acct:G(A,['작업주문: 고객사명']),cs:G(A,['작업주문: 케이스 번호']),cr:V(A,['작업주문: 작성 일자'])};
+  const b={part:G(B,['작업 참여: 작업 참여 번호']),sa:G(B,['서비스 약속: 약속 번호']),own:G(B,['작업 참여: 소유자 이름']),role:G(B,['역할','서비스 약속: 방문 역할']),wo:G(B,['작업주문']),
+    stc:G(B,['서비스 약속: 상태 범주']),st:G(B,['서비스 약속: 상태']),as:V(B,['서비스 약속: 실제 시작']),ae:V(B,['서비스 약속: 실제 종료']),ps:V(B,['서비스 약속: 예약 시작']),pe:V(B,['서비스 약속: 예약 종료']),
+    acct:G(B,['서비스 약속: 계정']),cr:V(B,['작업 참여: 작성 일자'])};
+  /* 「작업 참여: 소유자 이름」은 기록을 만든 사람(담당자)이라 동반자 참여에도 담당자 이름이 찍힌다(2026-12-18 2주차 파일에서 동반자 기록이 모두 담당자 이름이었음).
+     B 보고서에 참여자 이름 열(NCRM_WHO 중 하나)이 있으면 그것을 쓰고, 없으면 동반자는 이름을 몰라 점수에 넣지 않고 건수만 알린다 */
+  const wi=B.h.findIndex(c=>NCRM_WHO.includes(c)), who=r=>wi<0?'':ncNm(r[wi]);
+  const live=t=>t.rows.filter(r=>r&&r.length&&r.some(v=>v!==''&&v!=null));
+  const AR=live(A), BR=live(B);
+  const aByPart=new Map(), aByWo=new Map(); AR.forEach(r=>{ const p=a.part(r), w=ncKey(a.wo(r)); if(p) aByPart.set(p,r); if(w&&!aByWo.has(w)) aByWo.set(w,r); });
+  const cSn=new Map(), cProd=new Map(), cCases=new Set();
+  if(T.c){ const c={cs:G(T.c,['케이스 번호']),sn:G(T.c,['일련 번호']),prod:G(T.c,['제품 이름','장비 이름'])};
+    live(T.c).forEach(r=>{ const k=ncKey(c.cs(r)); if(!k) return; cCases.add(k); const sn=snOf(c.sn(r)); if(sn&&!cSn.has(k)) cSn.set(k,sn); const pr=c.prod(r); if(pr&&!cProd.has(k)) cProd.set(k,pr); }); }
+  const dErr=new Map(); let dN=0;
+  if(T.d){ const d={cs:G(T.d,['케이스 번호']),code:G(T.d,['에러코드']),t:V(T.d,['시작 일자/시간'])}; const L=[];
+    live(T.d).forEach(r=>{ const k=ncKey(d.cs(r)), e=d.code(r); if(!k||!e) return; dN++; L.push([k,e,ncMs(d.t(r))||0]); });
+    L.sort((x,y)=>x[2]-y[2]).forEach(([k,e])=>{ if(!dErr.has(k)) dErr.set(k,e); }); }
+  /* 행 단위 = 작업주문 × 방문일(기존 CRM 약속/활동 1건과 같은 크기). 새 CRM 은 ① 서비스 약속 1건이 작업주문 여러 건을 묶고(한 방문에 장비 여러 대)
+     ② 동반자는 같은 작업주문에 자기 서비스 약속을 따로 가진다(2026-12-18 2주차 파일로 확인). 그래서 참여 기록을 작업주문·실제 시작 날짜로 묶어
+     담당자 = 역할 「담당자」, 필수 참석자 = 그 밖의 사람으로 한 행을 만들고, 한 약속이 작업주문 k건을 묶었으면 방문 시간을 작업주문 번호 순으로 k등분해 나눠 준다(총 시간은 그대로) */
+  const P=[]; let linked=0;
+  BR.forEach(r=>{ const ar=aByPart.get(b.part(r))||aByWo.get(ncKey(b.wo(r))); if(ar) linked++;
+    P.push({r, ar, wo:ar?ncKey(a.wo(ar)):ncKey(b.wo(r)), sa:b.sa(r), own:who(r)||ncNm(b.own(r)), named:wi>=0&&!!who(r), role:b.role(r), t:ncMs(b.as(r)), e:ncMs(b.ae(r)), ps:ncMs(b.ps(r)), pe:ncMs(b.pe(r))}); });
+  const saWo=new Map(); P.forEach(x=>{ if(!x.ar||!x.sa) return; const L=saWo.get(x.sa)||saWo.set(x.sa,[]).get(x.sa); if(!L.includes(x.wo)) L.push(x.wo); });
+  saWo.forEach(L=>L.sort());
+  const st={parts:BR.length, aRows:AR.length, linked, appts:new Set(P.map(x=>x.sa)).size, units:0, comp:0, compNoName:0, whoCol:wi>=0, trainee:0, noErr:0, rep:0, ts:0, short:0, long:0, notime:0, noA:0, noSn:0, snC:0, errD:0, cCases:cCases.size, dRows:dN, purp:{}, multi:0};
+  const grp=new Map();
+  P.forEach(x=>{ if(!x.ar){ st.noA++; return; } const k=x.wo+'@'+(x.t==null?'-':ymd(x.t)); (grp.get(k)||grp.set(k,[]).get(k)).push(x); });
+  const recs=[];
+  grp.forEach((L,key)=>{
+    const lead=L.find(x=>/담당/.test(x.role)&&!/교육/.test(x.role))||L.find(x=>!/교육/.test(x.role))||L[0];
+    const own=/교육/.test(lead.role)?'':lead.own, ppl=[];
+    L.forEach(x=>{ if(x===lead) return; if(/교육/.test(x.role)){ st.trainee++; return; }
+      if(!x.named&&!/담당/.test(x.role)){ st.compNoName++; return; }   /* 이름 열이 없는 동반자 = 누구인지 모름 */
+      if(x.own&&x.own!==own&&!ppl.includes(x.own)) ppl.push(x.own); });
+    st.comp+=ppl.length;
+    const ws=saWo.get(lead.sa)||[lead.wo], k=Math.max(1,ws.length), i=Math.max(0,ws.indexOf(lead.wo)); if(k>1) st.multi++;
+    let t=lead.t, e=lead.e; if(k>1&&t!=null&&e!=null&&e>t){ const d=(e-t)/k; t=Math.round(lead.t+d*i); e=Math.round(lead.t+d*(i+1)); }
+    const ar=lead.ar, sc=b.stc(lead.r)||b.st(lead.r), stx=/취소/.test(sc)?'취소됨':/완료/.test(sc)?'완료됨':'시작됨';
+    const cat=a.cat(ar), rec=a.rec(ar);
+    const purp=NCRM_PURP[cat]||({'수리':'고장 수리','점검':'PM','설치':'장비 설치','Calibration':'Calibration'})[rec]||(/평가/.test(cat)?'Evaluation':/인증/.test(cat)?'인증 지원':/이전/.test(cat)?'장비 이전 설치':/철수/.test(cat)?'장비 철수':'기타');
+    const cs=ncKey(a.cs(ar)); let err=dErr.get(cs)||''; if(err) st.errD++;
+    if(purp==='고장 수리'){ st.rep++; if(!err){ err=NCRM_NOERR; st.noErr++; } }
+    let sn=snOf(a.sn(ar)); if(!sn&&cSn.has(cs)){ sn=cSn.get(cs); st.snC++; } if(!sn) st.noSn++;
+    const prod=a.model(ar)||a.eqn(ar)||cProd.get(cs)||'', acct=a.acct(ar)||b.acct(lead.r);
+    const ts=lead.t!=null&&lead.e!=null&&lead.t===lead.ps&&lead.e===lead.pe?1:0; if(ts) st.ts++;
+    if(lead.t==null) st.notime++; else if(lead.e!=null){ const m=(e-t)/60000; if(m>=0&&m<10) st.short++; else if(m>500) st.long++; }
+    st.purp[purp]=(st.purp[purp]||0)+1;
+    recs.push({st:stx, ft:/학술/.test(cat)?'학술 지원':(rec||cat), t, e, own, att:ppl.join(';'), err, acct, sn, prod, purp, subj:[acct,prod,sn,purp].join('/'),
+      c:ncMs(b.cr(lead.r))||ncMs(a.cr(ar)), sa:key, ts});
+  });
+  st.units=recs.length;
+  if(!recs.length) throw new Error('A 와 B 를 연결한 서비스 약속이 없습니다. 같은 기간·같은 보고서인지 확인해 주세요.');
+  const ts=recs.filter(r=>r.t!=null).map(r=>r.t);
+  st.from=ts.length?ymd(Math.min(...ts)):''; st.to=ts.length?ymd(Math.max(...ts)):'';
+  const files={}; ['a','b','c','d'].forEach(k=>{ if(T[k]) files[k]={name:T[k].name, rows:live(T[k]).length}; });
+  return {recs, st, files};
+}
+/* 저장본과 합치기 — 행 열쇠(작업주문@방문일) 기준. 새 파일 값이 우선, 단 에러·S/N 이 비면 앞 값을 남긴다 */
+function ncStore(old, nw, files){
+  const m=new Map(); ((old&&old.recs)||[]).forEach(r=>m.set(r.sa,r)); let upd=0, add=0;
+  nw.forEach(r=>{ const o=m.get(r.sa); if(o){ upd++; const x={...r}; if((!x.err||x.err===NCRM_NOERR)&&o.err&&o.err!==NCRM_NOERR) x.err=o.err; if(!x.sn&&o.sn) x.sn=o.sn; m.set(r.sa,x); } else { add++; m.set(r.sa,r); } });
+  const recs=[...m.values()].sort((x,y)=>(x.t||0)-(y.t||0));
+  return {v:1, kind:'fsg-kpi-ncrm', recs, files:files||{}, at:nowStr(), asof:today(), add, upd};
+}
+/* 기존 CRM + 새 CRM — 겹치면 새 CRM 쪽을 뺀다 */
+function ncrmMerge(old, recs){
+  const [fy,fm,fd]=NCRM_FROM.split('-').map(Number), from=Date.UTC(fy,fm-1,fd);
+  const idx=new Map(); let oldTo=null;
+  (old||[]).forEach(r=>{ if(r.t==null||r.st==='취소됨') return; if(oldTo==null||r.t>oldTo) oldTo=r.t; if(r.t<from-DAY) return; const k=ymd(r.t); (idx.get(k)||idx.set(k,[]).get(k)).push(r); });
+  const ppl=r=>[r.own].concat(String(r.att||'').split(/[;,]/)).map(ncNm).filter(Boolean);
+  const out=(old||[]).slice(), dup=[];
+  for(const r of recs){
+    let hit=null;
+    if(r.t!=null&&r.st!=='취소됨'){ const L=idx.get(ymd(r.t))||[], P=new Set(ppl(r)), a=ncAc(r.acct);
+      hit=L.find(o=>{ if(!ppl(o).some(p=>P.has(p))) return false; if(o.sn&&r.sn&&o.sn===r.sn) return true;
+        const b=ncAc(o.acct); return a.length>=2&&b.length>=2&&(a.includes(b)||b.includes(a)); }); }
+    if(hit) dup.push(r); else out.push(r); }
+  out.tzFixed=(old&&old.tzFixed)||0;
+  return {raw:out, dup, oldTo:oldTo==null?'':ymd(oldTo)};
+}
+function applyNcrm(){
+  if(!RAW_ACT){ RAW=null; NCI=null; return; }
+  if(!NCRM||!NCRM.recs||!NCRM.recs.length){ RAW=RAW_ACT; NCI=null; return; }
+  const m=ncrmMerge(RAW_ACT, NCRM.recs), ts=NCRM.recs.filter(r=>r.t!=null).map(r=>r.t);
+  const asof=NCRM.asof||today(), [y,mo,d]=asof.split('-').map(Number);
+  RAW=m.raw;
+  NCI={from:ts.length?ymd(Math.min(...ts)):NCRM_FROM, to:ts.length?ymd(Math.max(...ts)):NCRM_FROM, n:NCRM.recs.length, dup:m.dup.length, oldTo:m.oldTo, at:NCRM.at||'', cut:{t:Date.UTC(y,mo-1,d+1), d:asof}};
+}
+/* 서비스 품질 카드 밑 안내 (새 CRM 기록이 그 기간에 있을 때만) */
+function ncNote(k, cur){
+  if(k==='ftfr'&&cur.nerr) return `<span class="ncx">새 CRM 고장 수리 ${fmt(cur.nerr)}건은 에러 미기록으로 제외</span>`;
+  if(k==='mttr'&&cur.nts) return `<span class="ncx">실제 시각 = 예약 시각 ${fmt(cur.nts)}건 포함 · 확인 필요</span>`;
+  return ''; }
+function bindNcrm(){
+  const z=$('dropNcrm'), inp=$('fNcrm'); if(!z) return;
+  const fromRes=e=>e.target.closest&&e.target.closest('#ncRes');
+  z.addEventListener('click',e=>{ if(!fromRes(e)) inp.click(); });
+  z.addEventListener('keydown',e=>{ if(fromRes(e)) return; if(e.key==='Enter'||e.key===' '){ e.preventDefault(); inp.click(); } });
+  inp.addEventListener('change',()=>{ ncPick(inp.files); inp.value=''; });
+  ['dragenter','dragover'].forEach(ev=>z.addEventListener(ev,e=>{ e.preventDefault(); z.classList.add('over'); }));
+  ['dragleave','drop'].forEach(ev=>z.addEventListener(ev,e=>{ e.preventDefault(); z.classList.remove('over'); }));
+  z.addEventListener('drop',e=>ncPick(e.dataTransfer.files));
+}
+async function ncPick(files){
+  files=[...(files||[])]; if(!files.length) return; const st=$('stNcrm');
+  if(typeof XLSX==='undefined'){ st.innerHTML='<span class="bad">엑셀 읽기 라이브러리를 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.</span>'; return; }
+  $('busy').classList.add('on'); await new Promise(r=>setTimeout(r,30));
+  try{
+    const T={}, skip=[];
+    for(const f of files){ let t=null; try{ t=xlsxRows(new Uint8Array(await f.arrayBuffer()),null); }catch(e){}
+      const k=t&&ncKind(t.h); if(!k){ skip.push(f.name); continue; } t.name=f.name; T[k]=t; }
+    NC_PEND=ncBuild(T); NC_PEND.skip=skip; ncShow(NC_PEND);
+    st.innerHTML=`${fmt(files.length)}개 파일 읽음${skip.length?` · <span class="bad">알 수 없는 파일 ${skip.map(esc).join(', ')}</span>`:''} — 아래 내용을 확인하고 「확인하고 올리기」를 눌러 주세요.`;
+  }catch(err){ NC_PEND=null; $('ncRes').hidden=true; st.innerHTML=`<span class="bad">${esc(err.message||err)}</span>`; }
+  finally{ $('busy').classList.remove('on'); }
+}
+function ncShow(P){
+  const F=P.files, S=P.st;
+  const slot=(k,n,req,info)=>`<div class="nslot ${F[k]?'ok':'miss'}"><div class="k">${k.toUpperCase()}</div><div class="n">${n} <span class="req${req?' m':''}">${req?'필수':'선택'}</span></div><div class="f">${F[k]?esc(F[k].name)+' · '+info:'없음'}</div></div>`;
+  $('ncSlots').innerHTML=slot('a','작업주문',1,`${fmt(S.aRows)}행`)+slot('b','서비스 약속',1,`${fmt(S.parts)}행 · A와 ${fmt(S.linked)}/${fmt(S.parts)} 연결`)
+    +slot('c','케이스',0,`${fmt(S.cCases)}건 · S/N ${fmt(S.snC)}건 보충`)+slot('d','에러코드',0,`${fmt(S.dRows)}건 · 수리 ${fmt(S.errD)}건에 연결`);
+  const store=ncStore(NCRM, P.recs, F), mg=RAW_ACT?ncrmMerge(RAW_ACT, store.recs):{dup:[], oldTo:''};
+  P.store=store; P.dup=mg.dup;
+  const dupIn=new Set(mg.dup.map(r=>r.sa)), dupNow=P.recs.filter(r=>dupIn.has(r.sa)).length;
+  const prior=(NCRM&&NCRM.recs)?NCRM.recs.length:0;
+  const oldTo=mg.oldTo, xOn=oldTo&&oldTo>=NCRM_FROM;
+  const tl=`<p class="ntl">자료 출처 이어 붙이기</p><div class="tline" role="img" aria-label="기존 CRM은 ${NCRM_FROM} 전까지${xOn?`, ${NCRM_FROM}부터 ${oldTo}까지는 겹치는 기간이라 중복 제거`:''}, 그 뒤는 새 CRM"><div class="o">기존 CRM 약속/활동</div>${xOn?'<div class="x">겹침 · 중복 제거</div>':''}<div class="n">새 CRM</div></div>
+    <div class="tlab"><span>~ ${NCRM_FROM} 전</span>${xOn?`<span>${NCRM_FROM} ~ ${oldTo}</span>`:''}<span>${xOn?'':NCRM_FROM+' '}~ ${esc(S.to)}</span></div>`;
+  const tr=(a,n,how)=>`<tr><td>${a}</td><td class="num">${n}</td><td class="hm">${how}</td></tr>`;
+  $('ncRes').innerHTML=`<h4>읽은 결과 · 올리기 전 확인</h4>
+    <div class="nsum"><div><b>${fmt(P.recs.length)}</b><span>새 CRM 방문 (${esc(S.from)}~${esc(S.to)})${prior>0?` · 저장된 ${fmt(prior)}건과 합침`:''}</span></div>
+      <div><b>${fmt(S.comp)}</b><span>동반자 참여 (방문마다 1건씩 인정)${S.compNoName?` · 이름 없는 동반자 ${fmt(S.compNoName)}건`:''}</span></div>
+      <div><b>${fmt(dupNow)}</b><span>기존 CRM과 겹친 방문 → 한 번만 셈</span></div>
+      <div><b>${fmt(S.noErr)}</b><span>에러 미기록 수리 → FTFR에서 제외</span></div></div>
+    ${tl}
+    <table class="nchk"><thead><tr><th>확인할 점</th><th class="num">건수</th><th class="hm">대시보드에서 이렇게 처리</th></tr></thead><tbody>
+      ${tr('기존 CRM에도 있는 방문 (같은 날·같은 사람·같은 기관 또는 S/N)',fmt(dupNow),'기존 CRM 기록을 남김 (Error 1 이 있어 FTFR에 쓸 수 있음)')}
+      ${tr('고장 수리인데 에러가 없음',`${fmt(S.noErr)} / ${fmt(S.rep)}`,'FTFR 분모·분자에서 빼고 「에러 미기록」으로 표시 (재방문율에는 포함)')}
+      ${tr('실제 시각 = 예약 시각',fmt(S.ts),'그대로 사용 · 처리 시간(MTTR) 카드에 「확인 필요」 표시')}
+      ${tr('현장 10분 미만 · 500분 초과',`${fmt(S.short)} · ${fmt(S.long)}`,'10분 미만은 그대로, 500분 초과는 처리 시간에서 제외 (기존 규칙)')}
+      ${S.compNoName?tr('동반자인데 B 보고서에 참여자 이름이 없음',fmt(S.compNoName),'누구인지 몰라 점수에 넣지 못함 — B 보고서에 「작업 참여」의 참여자(서비스 리소스) 이름 열을 추가하면 자동으로 들어감'):''}
+      ${tr('교육생 참여',fmt(S.trainee),'점수·건수에서 제외')}
+      ${tr('S/N 없음 (C로 보충한 뒤)',fmt(S.noSn),'장비 단위 지표(재방문율·FTFR·PM 커버리지)에서만 빠짐')}
+      ${S.noA?tr('A(작업주문)와 연결되지 않은 약속',fmt(S.noA),'넣지 않음 — A·B 를 같은 기간으로 다시 내보내 주세요'):''}
+      ${S.notime?tr('실제 시작 시각 없음',fmt(S.notime),'시각이 없어 집계에서 빠짐'):''}
+    </tbody></table>
+    <div class="nbtns"><button type="button" id="ncCancel">취소</button><button type="button" id="ncXlsx">확인 목록 엑셀로 받기</button><button type="button" class="go" id="ncGo">확인하고 올리기</button></div>`;
+  $('ncRes').hidden=false;
+  $('ncCancel').onclick=()=>{ NC_PEND=null; $('ncRes').hidden=true; $('ncSlots').innerHTML=''; $('stNcrm').textContent='취소했습니다. 올라간 것은 없습니다.'; };
+  $('ncXlsx').onclick=()=>ncExport(P); $('ncGo').onclick=()=>ncCommit();
+}
+/* 확인 목록 — 관리자 PC 로만 내려받는다(이름·기관 포함) */
+function ncExport(P){
+  const dup=new Set(P.dup.map(r=>r.sa)), rows=[['구분','작업주문@방문일','날짜','담당자','동반자','기관','목적','S/N','에러']];
+  const put=(k,r)=>rows.push([k,r.sa,r.t==null?'':ymd(r.t),r.own,r.att,r.acct,r.purp,r.sn,r.err===NCRM_NOERR?'':r.err]);
+  P.recs.forEach(r=>{ if(dup.has(r.sa)) put('기존 CRM과 겹침',r); });
+  P.recs.forEach(r=>{ if(r.err===NCRM_NOERR) put('에러 미기록 수리',r); });
+  P.recs.forEach(r=>{ if(r.ts) put('실제 = 예약 시각',r); });
+  P.recs.forEach(r=>{ if(!r.sn) put('S/N 없음',r); });
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '확인 목록');
+  XLSX.writeFile(wb, `새CRM_확인목록_${today()}.xlsx`);
+}
+async function ncCommit(){
+  const P=NC_PEND; if(!P) return; const st=$('stNcrm');
+  $('busy').classList.add('on'); $('busy').textContent='암호화해서 올리는 중입니다'; await new Promise(r=>setTimeout(r,30));
+  try{
+    const store=P.store||ncStore(NCRM, P.recs, P.files), prev=NCRM;
+    NCRM=store; applyNcrm(); if(RAW){ SRC.at=nowStr(); refresh(); $('empty').hidden=true; showMain(); }
+    let ok=false;
+    try{ ok=await pushShared('ncrm', store, {ncrmSrc:Object.values(P.files).map(f=>f.name).join(' + '), ncrmAt:nowStr(), ncrmRows:store.recs.length}); }
+    catch(e){ NCRM=prev; applyNcrm(); if(RAW) refresh(); throw e; }
+    const sm=ok&&RAW?await staffSyncMsg():'';
+    NC_PEND=null; $('ncRes').hidden=true;
+    st.innerHTML=`새 CRM ${fmt(store.recs.length)}건 저장(이번에 새로 ${fmt(store.add)}건, 갱신 ${fmt(store.upd)}건)${NCI?` · 기존 CRM과 겹친 ${fmt(NCI.dup)}건 제외`:''}, <span class="good">올리기 완료. 팀장 화면은 새로고침하거나 5분 안에 자동 반영됩니다</span>${esc(sm)}`;
+  }catch(err){ st.innerHTML=`<span class="bad">${esc(err.code?('공유 저장 실패 ('+err.code+'). 잠시 후 다시 올려 주세요.'):(err.message||err))}</span>`; }
+  finally{ $('busy').classList.remove('on'); $('busy').textContent='데이터를 읽는 중입니다'; }
+}
 const nowStr=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
 async function handleFile(kind, file){
   if(!file) return; const st=$(kind==='act'?'stAct':kind==='hr'?'stHr':kind==='geo'?'stGeo':kind==='eq'?'stEq':kind==='acad'?'stAcad':'stSer');
@@ -4713,7 +4971,7 @@ async function handleFile(kind, file){
   try{
     const buf=new Uint8Array(await file.arrayBuffer());
     let msg;
-    if(kind==='act'){ RAW=fixTz(parseActivity(buf)); SRC.act=file.name; SRC.embedded=false; msg=`${file.name}: ${fmt(RAW.length)}행 읽음`; }
+    if(kind==='act'){ RAW_ACT=fixTz(parseActivity(buf)); applyNcrm(); SRC.act=file.name; SRC.embedded=false; msg=`${file.name}: ${fmt(RAW_ACT.length)}행 읽음`+(NCI?` (새 CRM ${fmt(NCI.n)}건과 합침, 겹친 ${fmt(NCI.dup)}건 제외)`:''); }
     else if(kind==='hr'){ const nw=parseHr(buf,file.name,file.lastModified), c=hrCovOf(nw); HRDATA=mergeHr(HRDATA, nw); SRC.hr=HRDATA.src;
       msg=`${file.name}: ${nw.kind==='mon'?'월별 연장근로':'연장근무 신청'} ${fmt(Object.keys(nw.h).length)}명, ${c[0]||''}~${c[c.length-1]||''} 읽음(기존 자료와 합침: ${HRDATA.srcs.map(x=>(x.kind==='mon'?'월별 ':'신청 ')+x.first+'~'+x.last).join(' + ')})`+(nw.yearNote?' ['+nw.yearNote+']':''); }
     else if(kind==='geo'){ GEO=parseGeo(buf,file.name); SRC.geo=file.name; PROD_DIRTY=true; msg=`${file.name}: 기관 ${fmt(Object.keys(GEO.acct).length)}곳 · 직원 ${fmt(Object.keys(GEO.home).length)}명 좌표 읽음`; }
@@ -4724,7 +4982,7 @@ async function handleFile(kind, file){
     st.textContent=msg+', 저장소에 올리는 중';
     $('busy').textContent='암호화해서 올리는 중입니다'; if(RAW){ $('empty').hidden=true; showMain(); }
     const ok = kind==='act'
-      ? await pushShared('act', encodeAct(RAW,file.name), {actSrc:file.name, actRows:RAW.length})
+      ? await pushShared('act', encodeAct(RAW_ACT,file.name), {actSrc:file.name, actRows:RAW_ACT.length})
       : kind==='hr' ? await pushShared('hr', HRDATA, {hrSrc:HRDATA.src})
       : kind==='geo' ? await pushShared('geo', GEO, {geoSrc:file.name})
       : kind==='eq' ? await pushShared('eq', EQD, {eqSrc:file.name})
@@ -4941,10 +5199,11 @@ async function staffSync(){
   if(!ADMIN_TOKEN||Date.now()>=ADMIN_EXP) throw new Error('관리자 로그인이 필요합니다(1시간 지나면 다시 로그인).');
   const sc=await staffCodeOf(CODE), at=nowStr();
   let score=null;   /* 팀·사무소별 가중 업무량 합계 — 못 만들면 직원 화면에서 그 열만 빠진다 */
-  try{ const cut=staffCutOf(SRC.act,SRC.at).t; score=await staffScore({raw:RAW.filter(r=>r.t==null||r.t<cut),roster:PROD_ROSTER,units:PROD_UNITS,groups:PROD_GROUPS,exclAvg:ROSTER.filter(r=>r[2]==='팀장'||NEWBIE.includes(r[0])).map(r=>r[0]),gradeHist:GRADE_HIST,weights:WGT_LIST(),buildProdData,rev:WGT_REV,pause:()=>new Promise(r=>setTimeout(r,0))}); }
+  try{ const cut=dataCutoff().t; score=await staffScore({raw:RAW.filter(r=>r.t==null||r.t<cut),roster:PROD_ROSTER,units:PROD_UNITS,groups:PROD_GROUPS,exclAvg:ROSTER.filter(r=>r[2]==='팀장'||NEWBIE.includes(r[0])).map(r=>r[0]),gradeHist:GRADE_HIST,weights:WGT_LIST(),buildProdData,rev:WGT_REV,pause:()=>new Promise(r=>setTimeout(r,0))}); }
   catch(e){ console.warn('직원용 가중 업무량 합계',e); }
   const B=staffBundle({raw:RAW,roster:ROSTER,office:OFFICE,newbie:NEWBIE,encodeAct,rnd:n=>crypto.getRandomValues(new Uint8Array(n)),ser:SERIAL?encodeSer(SERIAL):null,eq:EQD,inst:INST,acad:ACAD_FILE,score,
     src:{act:SRC.act||'',ser:SRC.ser||''},tzN:RAW.tzFixed||0,made:at});
+  B.nc=NCI||null;   /* 새 CRM 요약(기간·건수·데이터 기준일) — 이름 없음 */
   await fb('staff/data',{method:'PUT',body:JSON.stringify(await seal(B,sc))},180000);
   await fb('staff/meta',{method:'PUT',body:JSON.stringify({v:1,updatedAt:at,actRows:RAW.length,check:await seal('FSG-KPI',sc)})});
   return true;
@@ -5009,8 +5268,10 @@ async function loadAll(){
     if(!(await codeOk(CODE,meta))){ localStorage.removeItem(KEY_LS); CODE=null; showLock('접근 코드가 맞지 않습니다. 다시 입력해 주세요.'); return; }
     /* 자산대장·연장근무는 선택 자료 — 못 읽어도 CRM 화면은 연다 */
     const opt=(k,ver)=>fbCached(k,ver).catch(e=>{ console.warn(k+' 불러오기 실패',e); return null; });
-    const [a,s,hr,geo,eq,inst,acad]=await Promise.all([fbCached('act',meta.actAt||meta.updatedAt), meta.serSrc?opt('ser',meta.serAt||meta.updatedAt):Promise.resolve(null), meta.hrSrc?opt('hr',meta.updatedAt):Promise.resolve(null), meta.geoSrc?opt('geo',meta.updatedAt):Promise.resolve(null), meta.eqSrc?opt('eq',meta.updatedAt):Promise.resolve(null), meta.instAt?opt('inst',meta.instAt):Promise.resolve(null), meta.acadAt?opt('acad',meta.acadAt):Promise.resolve(null)]);
-    RAW=fixTz(decodeEmbed(await open_(a,CODE))); SERIAL=s?decodeSer(await open_(s,CODE)):null;
+    const [a,s,hr,geo,eq,inst,acad,nc]=await Promise.all([fbCached('act',meta.actAt||meta.updatedAt), meta.serSrc?opt('ser',meta.serAt||meta.updatedAt):Promise.resolve(null), meta.hrSrc?opt('hr',meta.updatedAt):Promise.resolve(null), meta.geoSrc?opt('geo',meta.updatedAt):Promise.resolve(null), meta.eqSrc?opt('eq',meta.updatedAt):Promise.resolve(null), meta.instAt?opt('inst',meta.instAt):Promise.resolve(null), meta.acadAt?opt('acad',meta.acadAt):Promise.resolve(null), meta.ncrmAt?opt('ncrm',meta.ncrmAt):Promise.resolve(null)]);
+    RAW_ACT=fixTz(decodeEmbed(await open_(a,CODE))); SERIAL=s?decodeSer(await open_(s,CODE)):null;
+    NCRM=null; if(nc){ try{ NCRM=await open_(nc,CODE); }catch(e){ console.warn('ncrm decode',e); } }
+    applyNcrm();
     HRDATA=null; if(hr){ try{ HRDATA=await open_(hr,CODE); }catch(e){ console.warn('hr decode',e); } }
     GEO=null; if(geo){ try{ GEO=await open_(geo,CODE); GEO.src=GEO.src||meta.geoSrc; }catch(e){ console.warn('geo decode',e); } }
     EQD=null; if(eq){ try{ EQD=await open_(eq,CODE); EQD.src=EQD.src||meta.eqSrc; }catch(e){ console.warn('eq decode',e); } }
@@ -5033,7 +5294,7 @@ async function loadStaff(){
   if(!(await codeOk(STAFF_CODE,meta))){ if(!QS_STAFF){ try{localStorage.removeItem(STAFF_LS);}catch(e){} } staffEmpty('직원용 화면을 열 수 없습니다. FS Portal 을 새로 고친 뒤 다시 열어 주세요(자료가 새로 올라오면 자동으로 맞춰집니다).'); return; }
   const B=await open_(await fbCached('staff/data',meta.updatedAt),STAFF_CODE);
   applyStaffRoster(B.ros||{});
-  RAW=decodeEmbed(B.act); RAW.tzFixed=B.tzN||0; SERIAL=B.ser?decodeSer(B.ser):null; HRDATA=null; GEO=null;
+  RAW=decodeEmbed(B.act); RAW.tzFixed=B.tzN||0; SERIAL=B.ser?decodeSer(B.ser):null; HRDATA=null; GEO=null; NCI=B.nc||null;   /* 직원용 사본은 새 CRM 을 이미 합친 행 */
   EQD=B.eq||null; INST=B.inst||null; ACAD=B.acad||null; STAFF_SW=B.sw||null;
   try{ ACAD=acadMergeAuto(ACAD,await fb('acadAuto')); }catch(e){ console.warn('acadAuto',e); }
   await loadWeights(); await loadLoadW();
@@ -5292,7 +5553,7 @@ async function enterStaff(sc){
 function refresh(){
   prepare(); buildPeriods();
   $('sub').textContent=`데이터 기간 ${ymd(D.minT)} ~ ${ymd(D.maxT)} (CRM 추출일 ${D.excl.cut}까지${D.excl.future?`, 이후 예정 ${fmt(D.excl.future)}건 제외`:''})${ADMIN?`, 원본 ${SRC.act}`:''}`;
-  $('info').innerHTML=`데이터 ${ymd(D.minT)} ~ ${ymd(D.maxT)} · 활동 ${fmt(D.rawN)}건${SERIAL?` · 자산대장 '사용' ${fmt(SERIAL.length)}대`:''}<br>데이터 기준일 ${esc((D.excl&&D.excl.cut)||'-')} · 마지막 업데이트 ${SRC.at||'-'}`;
+  $('info').innerHTML=`데이터 ${ymd(D.minT)} ~ ${ymd(D.maxT)} · 활동 ${fmt(D.rawN)}건${SERIAL?` · 자산대장 '사용' ${fmt(SERIAL.length)}대`:''}<br>데이터 기준일 ${esc((D.excl&&D.excl.cut)||'-')} · 마지막 업데이트 ${SRC.at||'-'}${NCI?`<br>자료: 기존 CRM ~${esc(NCI.oldTo||'-')} · 새 CRM ${esc(NCI.from)}~${esc(NCI.to)} ${fmt(NCI.n)}건 (겹친 ${fmt(NCI.dup)}건은 한 번만 셈)`:''}`;
   render();
   buildProdPeriods(); PROD_DIRTY=true; if(!$('prod').hidden) renderProdFor(); if(VIEW==='ov') renderOv();
 }
@@ -5318,7 +5579,7 @@ document.querySelectorAll('#tInst th.s').forEach(th=>{const go=()=>{const k=th.d
   document.querySelectorAll('#tInst th').forEach(x=>x.removeAttribute('aria-sort'));th.setAttribute('aria-sort',sortDir<0?'descending':'ascending');drawInst();};
   th.addEventListener('click',go);th.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}});});
 $('openUpl').addEventListener('click',()=>{const o=$('upl').classList.toggle('open');$('openUpl').setAttribute('aria-expanded',o);});
-bindDrop('dropAct','fAct','act'); bindDrop('dropSer','fSer','ser'); bindDrop('dropHr','fHr','hr'); bindDrop('dropGeo','fGeo','geo'); bindDrop('dropEq','fEq','eq'); bindDrop('dropAcad','fAcad','acad');
+bindDrop('dropAct','fAct','act'); bindNcrm(); bindDrop('dropSer','fSer','ser'); bindDrop('dropHr','fHr','hr'); bindDrop('dropGeo','fGeo','geo'); bindDrop('dropEq','fEq','eq'); bindDrop('dropAcad','fAcad','acad');
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>rerender());
 if(typeof Chart!=='undefined'){Chart.defaults.font.family="'Malgun Gothic', Arial, sans-serif";Chart.defaults.font.size=12;}
 $('lockBtn').addEventListener('click',submitCode);

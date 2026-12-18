@@ -21,7 +21,7 @@ function kpiCore(RAW, ROSTER, opt){
       if (x && !seen[x] && memberTeam[x]){ seen[x] = 1; cr.push(x); } });
     rows.push({r:r, t:r.t, e:r.e, mk:mkOf(r.t), purpose:purpose, credits:cr, acct:r.acct, sn:r.sn, own:r.own,
       err:(r.err||'').trim().toLowerCase(), dur:(r.e != null && (r.e-r.t)/60000 >= 0 && (r.e-r.t)/60000 <= 500) ? (r.e-r.t)/60000 : null,
-      AD:null, AE:null, inRec:false});
+      AD:null, AE:null, inRec:false, noErr:(r.err||'').trim() === '~에러 미기록'});
   });
   /* 재방문·FTFR 플래그 (종료 시각 기준) */
   var bySn = {}, W14 = 14*86400000;
@@ -34,7 +34,7 @@ function kpiCore(RAW, ROSTER, opt){
       for (var i=0;i<l.length;i++){ var o = l[i]; if (o === x || !(o.e >= ws && o.e < x.e)) continue;
         if (o.purpose === '고장 수리' || o.purpose === 'PM') ad = 1;
         if (o.purpose === '고장 수리' && o.err === x.err) ae = 1; }
-      x.AD = ad; x.AE = ae;
+      x.AD = ad; x.AE = x.noErr ? null : ae;
     });
   });
   /* 거래처 → 팀 (담당자 기준 최다 방문 팀), 거래처별 기록 */
@@ -53,7 +53,7 @@ function kpiCore(RAW, ROSTER, opt){
   function rnd(x, d){ var k = Math.pow(10, d), n = x*k, f = Math.floor(n), r = n - f;
     if (Math.abs(r - 0.5) < 1e-9) return (f % 2 === 0 ? f : f + 1)/k; return Math.round(n)/k; }
   function rates(list){ var dRv=0, nRv=0, dF=0, nB=0;
-    list.forEach(function(e){ if (e.purpose==='고장 수리'||e.purpose==='PM') dRv++; if (e.AD===1) nRv++; if (e.purpose==='고장 수리') dF++; if (e.AE===1) nB++; });
+    list.forEach(function(e){ if (e.purpose==='고장 수리'||e.purpose==='PM') dRv++; if (e.AD===1) nRv++; if (e.purpose==='고장 수리' && !e.noErr) dF++; if (e.AE===1) nB++; });
     return {revisit: dRv ? nRv/dRv : null, ftfr: dF ? (dF-nB)/dF : null, n_rv: dRv}; }
   var eligible = [];   // 전체 기간 방문 3건 이상 거래처
   acctRecs.forEach(function(list, a){ if (rates(list).n_rv >= 3) eligible.push(a); });
