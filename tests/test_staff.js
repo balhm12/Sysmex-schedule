@@ -103,7 +103,7 @@ let pass = 0; const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); pass
     const B2 = SC.staffBundle({ raw, roster, office, newbie, encodeAct: PD.encodeAct, rnd, score: SW, src: {}, made: 'x' });
     ok(B2.sw === SW && mk().sw === null, '사본에 합계가 들어가지 않음'); }
   /* 추출일 기준: 대시보드 dataCutoff 와 PC 올리기가 같은 함수(staffCutOf)를 쓴다 */
-  ok(/function dataCutoff\(\)\{ return staffCutOf\(SRC\.act, SRC\.at\); \}/.test(html), 'dataCutoff 가 staffCutOf 를 쓰지 않음');
+  ok(/function dataCutoff\(\)\{ const a=staffCutOf\(SRC\.act, SRC\.at\); return \(NCI&&NCI\.cut&&NCI\.cut\.t>a\.t\)\?NCI\.cut:a; \}/.test(html), 'dataCutoff 가 staffCutOf 를 쓰지 않음(새 CRM 기준일이 더 늦을 때만 그것)');
   ok(SC.staffCutOf('2. 모든 약속_활동_2026_11_16.xlsx', '2026-11-19 08:00').d === '2026-11-16' && SC.staffCutOf('act.xlsx', '2026-11-19 08:00').t === Date.UTC(2026, 10, 20) && SC.staffCutOf('활동 2026-1-5.xlsx').d === '2026-01-05', '추출일 읽기');
 
   /* ⑥ PC 올리기: 같은 사본을 만들고, 직원용 코드로만 열리며 접근 코드를 알 수 없다 */
