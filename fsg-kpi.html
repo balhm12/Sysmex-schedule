@@ -553,6 +553,10 @@ body:has(.wdlg[open]){overflow:hidden}   /* 창이 열려 있는 동안 뒤쪽 �
 @media (max-width:520px){.ldwi input{height:44px}}
 .wd-msg{min-height:20px;font-size:13px;margin:0 0 10px}.wd-msg.bad{color:var(--bad-t)}.wd-msg.good{color:var(--good-t)}
 .wd-prev{margin:0 0 12px;font-size:13px}
+.wdlg.wcmp{width:min(880px,calc(100vw - 24px))}.wcmp h3{font-size:15px;margin:16px 0 6px;color:var(--primary)}.wcmp .wc-note{font-size:13px;color:var(--muted);margin:0 0 8px;line-height:1.5}
+.wcmp .wd-tbl td,.wcmp .wd-tbl th{padding:6px 8px}.wcmp .wd-tbl .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.wcmp tr.wc-sub td:first-child{padding-left:22px;color:var(--muted)}.wcmp tr.wc-tot td{font-weight:700;border-top:2px solid var(--border)}
+.wcmp .wc-d{color:var(--muted)}.wcmp .wc-act{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}.wcmp .wc-scroll{overflow-x:auto}
+@media (max-width:620px){.wcmp .wc-hm{display:none}.wcmp .lbtn{height:44px}.wcmp .wd-tbl{font-size:13px}.wcmp .wd-tbl td,.wcmp .wd-tbl th{padding:6px 4px}.wcmp tr.wc-sub td:first-child{padding-left:12px}}
 .wd-prev table{margin-top:6px}
 .wd-hist h3{margin:14px 0 4px;font-size:14px}
 .wd-hist td button{font:inherit;font-size:12.5px;height:32px;padding:0 10px;border:1px solid var(--border);border-radius:4px;background:transparent;color:var(--bad-t);cursor:pointer}
@@ -980,7 +984,7 @@ body.rpt #ov .rptfoot{display:block;margin-top:10px;padding-top:6px;border-top:1
 body.rpt #ov .rptbrk{display:block;height:28px}
 header.top .vinfo .lbtn.wgthdr{background:#fff;color:#005BAC;border-color:#fff;font-weight:700}header.top .vinfo .lbtn.wgthdr:hover{background:#EAF6FD}
 .wgtcta{display:flex;align-items:center;gap:14px;margin-left:auto;padding:8px 10px 8px 14px;border:1px solid #005BAC;border-left:4px solid #005BAC;border-radius:6px;background:var(--tint);font-size:13px;color:var(--text)}.wgtcta b{color:var(--primary);margin-right:8px}
-.wgtctab{font:inherit;font-size:14px;font-weight:700;height:38px;padding:0 18px;border:0;border-radius:6px;background:#005BAC;color:#fff;cursor:pointer;white-space:nowrap}.wgtctab:hover{background:#004A8C}.wgtctab:focus-visible{outline:2px solid #003A70;outline-offset:2px}
+.wgtctab{font:inherit;font-size:14px;font-weight:700;height:38px;padding:0 18px;border:0;border-radius:6px;background:#005BAC;color:#fff;cursor:pointer;white-space:nowrap}.wgtctab:hover{background:#004A8C}.wgtctab.sub{background:var(--surface);color:#005BAC;border:1px solid #005BAC}.wgtctab.sub:hover{background:var(--tint)}.wgtctab:focus-visible{outline:2px solid #003A70;outline-offset:2px}
 @media (max-width:700px){.ovtitle:has(.wgtcta){flex-wrap:wrap}.wgtcta{margin-left:0;flex:1 1 100%;flex-wrap:wrap}.wgtctab{height:44px;flex:1}}
 #ov .oveqbr{font-size:11.5px;color:var(--muted)}#ov .oveqdg{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px;margin-top:6px}#ov .oveqrs1{display:flex;flex-direction:column;gap:3px;margin-top:4px}
 @media (max-width:760px){#ov .oveqdg{grid-template-columns:1fr}}
@@ -1146,7 +1150,7 @@ table.nchk td.num,table.nchk th.num{text-align:right;font-family:Arial,sans-seri
     <div class="wd-hint" id="wgtFromHint" aria-live="polite"></div>
     <table class="wd-tbl fx"><colgroup><col><col style="width:84px"><col style="width:100px"></colgroup><caption>업무 가중치</caption><thead><tr><th scope="col">업무</th><th scope="col" class="n">현재</th><th scope="col" class="n">새 값</th></tr></thead><tbody id="wgtScore"></tbody></table>
     <table class="wd-tbl fx"><colgroup><col><col style="width:84px"><col style="width:100px"></colgroup><caption>직급 가중치 (건마다 더함)</caption><thead><tr><th scope="col">직급</th><th scope="col" class="n">현재</th><th scope="col" class="n">새 값</th></tr></thead><tbody id="wgtGrade"></tbody></table>
-    <div class="wd-act"><button type="button" class="wd-save" id="wgtSave">저장</button><button type="button" class="lbtn" id="wgtPreview">미리보기</button><button type="button" class="lbtn" id="wgtDefault">기본값으로</button></div>
+    <div class="wd-act"><button type="button" class="wd-save" id="wgtSave">저장</button><button type="button" class="lbtn" id="wgtPreview">미리보기</button><button type="button" class="lbtn" id="wgtCmpBtn">적용 전후 비교</button><button type="button" class="lbtn" id="wgtDefault">기본값으로</button></div>
     <div class="wd-msg" id="wgtMsg" role="status"></div>
     <div class="wd-prev" id="wgtPrev" aria-live="polite"></div>
     <div class="wd-hist"><h3>적용 이력</h3><table class="wd-tbl"><thead><tr><th scope="col">시작월</th><th scope="col">바뀐 값</th><th scope="col">설정</th><th scope="col"><span class="sr-only">삭제</span></th></tr></thead><tbody id="wgtHist"></tbody></table></div>
@@ -1159,6 +1163,10 @@ table.nchk td.num,table.nchk th.num{text-align:right;font-family:Arial,sans-seri
       <div class="wd-msg" id="pwMsg" role="status"></div>
     </details>
   </div>
+</div></dialog>
+<dialog id="wcmpDlg" class="wdlg wcmp" aria-labelledby="wcmpTitle"><div class="wd-in">
+  <div class="wd-head"><h2 id="wcmpTitle">가중치 적용 전후 비교</h2><button type="button" class="wd-x" id="wcmpClose" aria-label="닫기">×</button></div>
+  <div id="wcmpBody" aria-live="polite"></div>
 </div></dialog>
 
 <section id="upl"><div class="wrap">
@@ -5416,6 +5424,77 @@ async function wgtSave(){
   }catch(e){ wgtMsg(e.message||'저장하지 못했습니다.','bad'); }
   finally{ $('wgtSave').disabled=false; }
 }
+/* 가중치 적용 전후 비교(2026-12-17 사용자 요청 「KPI 가중치 적용 전 데이터와의 차이」) — 같은 활동 자료를 코드 기본 가중치(적용 전)와 지금 저장된 설정(적용 후)으로
+   buildProdData 를 두 번 돌려 나란히 놓는다(새 계산식 없음). 업무별 기여 = 바뀐 묶음 하나만 바꾼 설정으로 다시 돌린 값 − 적용 전(점수가 가중치에 비례해 합이 전체 변화와 같다).
+   읽기만 하고 저장하지 않는다. 사람 이름이 나오므로 관리자 모드(가중치 상자·설정 창)에서만 연다 */
+let WCMP=null, WCMP_ALL=false;
+function wcmpRun(S,list){ return buildProdData(D.raw,PROD_ROSTER,prodOpts(S,list)); }
+async function openWcmp(){
+  const dlg=$('wcmpDlg'), body=$('wcmpBody'); if(!dlg.open) dlg.showModal();
+  if(!D||!D.raw){ body.innerHTML='<p class="wc-note">자료를 불러온 뒤에 볼 수 있습니다.</p>'; return; }
+  const S=prodSelection(), L=WGT_LIST();
+  if(!L.length){ WCMP=null; body.innerHTML=`<p class="wc-note">저장된 가중치 변경이 없어 코드 기본값으로 계산하고 있습니다. 적용 전후가 같습니다.</p>`; return; }
+  body.innerHTML='<p class="wc-note" role="status">계산 중… (기간 '+esc(S.label)+')</p>'; await new Promise(r=>setTimeout(r,30));
+  try{
+    WGT_DEF=WGT_DEF||wgtDefaults(); const W=WGT_DEF, end=S.sel[S.sel.length-1]||wgtMonth();
+    const A=wcmpRun(S,[]), B=wcmpRun(S,L), PR='이번 년도', sc=(P,n)=>((P.person[n]||{}).score||{})[PR]||0;
+    /* 업무별 기여 — 바뀐 묶음마다 그 묶음만 남긴 설정으로 한 번씩 */
+    const parts=[], groups=W.groups.filter(g=>L.some(it=>typeof (it.score||{})[g]==='number'&&it.score[g]!==W.base.score[g]));
+    const hasGr=L.some(it=>Object.keys(it.grade||{}).some(k=>typeof it.grade[k]==='number'&&it.grade[k]!==W.base.grade[k]));
+    const sumAll=P=>PROD_ROSTER.reduce((a,r)=>a+sc(P,r[0]),0), a0=sumAll(A);
+    for(const g of groups){ await new Promise(r=>setTimeout(r,0)); const P=wcmpRun(S,L.map(it=>({from:it.from,score:typeof (it.score||{})[g]==='number'?{[g]:it.score[g]}:{},grade:{}}))); parts.push({k:g,d:sumAll(P)-a0}); }
+    if(hasGr){ const P=wcmpRun(S,L.map(it=>({from:it.from,score:{},grade:it.grade||{}}))); parts.push({k:'직급 가중치 (건마다 더함)',d:sumAll(P)-a0}); }
+    const eff=wgtEffective(W,end);
+    WCMP={S,A,B,parts,diff:wgtDiff(W.base,eff,W.groups),from:L.map(x=>x.from),eff};
+    wcmpDraw();
+  }catch(e){ console.warn(e); body.innerHTML='<p class="wc-note">계산하지 못했습니다: '+esc(e.message||String(e))+'</p>'; }
+}
+function wcmpRows(){
+  const {A,B}=WCMP, PR='이번 년도', n1=v=>v==null?'-':(Math.round(v*10)/10).toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const pc=(a,b)=>a?((b-a)/a*100):null, pcs=v=>v==null?'-':(v>=0?'+':'')+v.toFixed(1)+'%', ds=v=>(v>=0?'+':'')+n1(v);
+  const tsum=(P,t)=>((P.team[t]||{}).members||[]).reduce((a,n)=>a+(((P.person[n]||{}).score||{})[PR]||0),0), tper=(P,t)=>((P.team[t]||{}).score_avg_core||{})[PR];
+  const unit=(t,sub,label)=>{ const a=tsum(A,t), b=tsum(B,t), pa=tper(A,t), pb=tper(B,t); return {label,sub,a,b,d:b-a,p:pc(a,b),pa,pb,pp:pa!=null&&pb!=null?pc(pa,pb):null,hc:(B.team[t]||{}).n_core||0}; };
+  const org=[]; TEAMS.forEach(t=>{ org.push(unit(t,false,t.replace(/^FS\s*/,''))); (PROD_GROUPS[t]||[]).forEach(u=>org.push(unit(u,true,UNIT_SHORT(u)))); });
+  const top=org.filter(r=>!r.sub), hc=top.reduce((a,r)=>a+r.hc,0), wavg=k=>hc?top.reduce((a,r)=>a+(r[k]||0)*r.hc,0)/hc:null;
+  const fa=top.reduce((a,r)=>a+r.a,0), fb=top.reduce((a,r)=>a+r.b,0), fpa=wavg('pa'), fpb=wavg('pb');
+  org.push({label:'FSG 전체',tot:true,a:fa,b:fb,d:fb-fa,p:pc(fa,fb),pa:fpa,pb:fpb,pp:fpa!=null&&fpb!=null?pc(fpa,fpb):null});
+  const rank=P=>{ const arr=PROD_ROSTER.map(r=>[r[0],((P.person[r[0]]||{}).score||{})[PR]||0]).sort((x,y)=>y[1]-x[1]); const m={}; arr.forEach((x,i)=>m[x[0]]=i+1); return m; };
+  const ra=rank(A), rb=rank(B);
+  const ppl=PROD_ROSTER.map(r=>{ const a=((A.person[r[0]]||{}).score||{})[PR]||0, b=((B.person[r[0]]||{}).score||{})[PR]||0; return {n:r[0],u:UNIT_SHORT(r[1]),g:r[2],a,b,d:b-a,p:pc(a,b),ra:ra[r[0]],rb:rb[r[0]]}; }).filter(x=>x.a||x.b).sort((x,y)=>Math.abs(y.d)-Math.abs(x.d)||x.n.localeCompare(y.n,'ko'));
+  const tot=WCMP.parts.reduce((a,x)=>a+x.d,0);
+  return {org,ppl,n1,pcs,ds,tot,fd:fb-fa};
+}
+function wcmpDraw(){
+  const {S,diff,from,parts}=WCMP, R=wcmpRows(), {n1,pcs,ds}=R;
+  const fromTxt=from.map(f=>f===WGT_ALL?'전체 기간':f.replace('-','.')+'부터').join(', ');
+  let h=`<p class="wc-note"><b>기간</b> ${esc(S.label)} · <b>적용 전</b> = 코드 기본 가중치 · <b>적용 후</b> = 지금 저장된 설정(${esc(fromTxt)})<br><b>바뀐 가중치</b> ${esc(diff)}</p>`;
+  h+=`<h3>팀 · 사무소</h3><p class="wc-note">가중 업무량 합계와 비교 인원(팀장·신입 제외) 1인당 값입니다. 처리 건수·품질 지표는 가중치와 무관해 바뀌지 않습니다.</p><div class="wc-scroll"><table class="wd-tbl"><thead><tr><th scope="col">팀 · 사무소</th><th scope="col" class="n wc-hm">합계 적용 전</th><th scope="col" class="n">합계 적용 후</th><th scope="col" class="n">변화</th><th scope="col" class="n wc-hm">1인당 전</th><th scope="col" class="n">1인당 후</th><th scope="col" class="n">1인당 변화</th></tr></thead><tbody>`+
+    R.org.map(r=>`<tr class="${r.sub?'wc-sub':''}${r.tot?' wc-tot':''}"><td>${r.sub?'└ ':''}${esc(r.label)}</td><td class="n wc-hm">${n1(r.a)}</td><td class="n">${n1(r.b)}</td><td class="n">${pcs(r.p)}</td><td class="n wc-hm">${n1(r.pa)}</td><td class="n">${n1(r.pb)}</td><td class="n">${pcs(r.pp)}</td></tr>`).join('')+`</tbody></table></div>`;
+  h+=`<h3>업무별 변화 (FSG 합계)</h3><p class="wc-note">바뀐 가중치 하나씩만 적용했을 때 늘거나 준 점수입니다. 모두 더하면 전체 변화(${ds(R.fd)})와 같습니다.</p><table class="wd-tbl"><thead><tr><th scope="col">가중치</th><th scope="col" class="n">점수 변화</th><th scope="col" class="n">전체 변화 중</th></tr></thead><tbody>`+
+    (parts.length?parts.map(x=>`<tr><td>${esc(x.k)}</td><td class="n">${ds(x.d)}</td><td class="n">${R.fd?Math.round(x.d/R.fd*100)+'%':'-'}</td></tr>`).join('')+`<tr class="wc-tot"><td>합계</td><td class="n">${ds(R.tot)}</td><td class="n"></td></tr>`:'<tr><td colspan="3" class="wc-d">바뀐 가중치가 없습니다.</td></tr>')+`</tbody></table>`;
+  const P=WCMP_ALL?R.ppl:R.ppl.slice(0,15);
+  h+=`<h3>개인별 변화</h3><p class="wc-note">변화가 큰 순서입니다. 순위는 FSG 전체 가중 업무량 순위(적용 전 → 후)이며 성과 평가가 아닙니다.</p><div class="wc-scroll"><table class="wd-tbl"><thead><tr><th scope="col">이름</th><th scope="col" class="wc-hm">팀 · 사무소</th><th scope="col" class="wc-hm">직급</th><th scope="col" class="n">적용 전</th><th scope="col" class="n">적용 후</th><th scope="col" class="n">변화</th><th scope="col" class="n">순위</th></tr></thead><tbody>`+
+    P.map(x=>`<tr><td>${esc(x.n)}</td><td class="wc-hm">${esc(x.u)}</td><td class="wc-hm">${esc(x.g)}</td><td class="n">${n1(x.a)}</td><td class="n">${n1(x.b)}</td><td class="n">${ds(x.d)} <span class="wc-d">${pcs(x.p)}</span></td><td class="n">${x.ra} → ${x.rb}</td></tr>`).join('')+`</tbody></table></div>`;
+  h+=`<div class="wc-act">${R.ppl.length>15?`<button type="button" class="lbtn" id="wcmpAll">${WCMP_ALL?'15명만 보기':'전체 '+R.ppl.length+'명 보기'}</button>`:''}<button type="button" class="lbtn" id="wcmpXlsx">Excel로 받기</button></div>`;
+  $('wcmpBody').innerHTML=h;
+  const b=$('wcmpAll'); if(b) b.onclick=()=>{ WCMP_ALL=!WCMP_ALL; wcmpDraw(); };
+  $('wcmpXlsx').onclick=wcmpXlsx;
+}
+async function wcmpXlsx(){
+  const btn=$('wcmpXlsx'); btn.disabled=true;
+  try{ await loadExcelJS(); const R=wcmpRows(), wb=new ExcelJS.Workbook(), r1=v=>v==null?null:Math.round(v*10)/10, r1p=v=>v==null?null:Math.round(v*10)/1000;
+    const head=r=>{ r.font={bold:true,color:{argb:'FFFFFFFF'}}; r.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF005BAC'}}; };
+    const add=(name,h,rows,pcols)=>{ const s=wb.addWorksheet(name); head(s.addRow(h)); rows.forEach(r=>s.addRow(r)); h.forEach((_,i)=>{ s.getColumn(i+1).width=i?14:22; if(pcols.includes(i)) s.getColumn(i+1).numFmt='0.0%'; }); s.views=[{state:'frozen',ySplit:1}]; };
+    const i0=wb.addWorksheet('정보'); [['기간',WCMP.S.label],['적용 전','코드 기본 가중치'],['적용 후','지금 저장된 설정'],['바뀐 가중치',WCMP.diff],['내보낸 시각',new Date().toLocaleString('ko-KR')]].forEach(r=>i0.addRow(r)); i0.getColumn(1).width=14; i0.getColumn(2).width=80;
+    add('팀·사무소',['팀 · 사무소','합계 적용 전','합계 적용 후','변화율','1인당 적용 전','1인당 적용 후','1인당 변화율'],R.org.map(r=>[(r.sub?'  ':'')+r.label,r1(r.a),r1(r.b),r1p(r.p),r1(r.pa),r1(r.pb),r1p(r.pp)]),[3,6]);
+    add('업무별',['가중치','점수 변화'],WCMP.parts.map(x=>[x.k,r1(x.d)]),[]);
+    add('개인별',['이름','팀 · 사무소','직급','적용 전','적용 후','변화','변화율','순위 적용 전','순위 적용 후'],R.ppl.map(x=>[x.n,x.u,x.g,r1(x.a),r1(x.b),r1(x.d),r1p(x.p),x.ra,x.rb]),[6]);
+    const buf=await wb.xlsx.writeBuffer(), a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download=`FSG_KPI_가중치_적용전후_${WCMP.S.label.replace(/[^\w가-힣]+/g,'')}.xlsx`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+    window.__wcmpLast=wb.worksheets.map(w=>w.name);
+  }catch(e){ console.warn(e); alert('Excel 을 만들지 못했습니다: '+e.message); }
+  finally{ btn.disabled=false; } }
+window.openWcmp=openWcmp;
 async function wgtDelete(f){
   if(!confirm(f===WGT_ALL?'전체 기간 가중치를 지울까요? 지우면 코드 기본값으로 다시 계산됩니다.':`${f.replace('-','년 ')}월부터의 가중치 변경을 지울까요?`)) return;
   try{ const now=new Date().toISOString();
@@ -5477,7 +5556,7 @@ $('wgtLoginBtn').addEventListener('click',wgtLogin); $('wgtPw').addEventListener
 document.querySelectorAll('input[name=wgtScope]').forEach(r=>r.addEventListener('change',()=>{ fillWgt(wgtAll()?wgtMonth():($('wgtFrom').value||wgtMonth())); }));
 $('wgtFrom').addEventListener('input',()=>{ wgtHint(); if(/^\d{4}-\d{2}$/.test($('wgtFrom').value)) fillWgt($('wgtFrom').value); });
 $('wgtDlg').addEventListener('input',e=>{ if(e.target.matches('input[data-sc]')) wgtMark(); });
-$('wgtSave').addEventListener('click',wgtSave); $('wgtPreview').addEventListener('click',wgtPreview);
+$('wgtSave').addEventListener('click',wgtSave); $('wgtCmpBtn').addEventListener('click',()=>{ $('wgtDlg').close(); openWcmp(); }); $('wcmpClose').addEventListener('click',()=>$('wcmpDlg').close()); $('wgtPreview').addEventListener('click',wgtPreview);
 $('wgtDefault').addEventListener('click',()=>{ WGT_DEF=WGT_DEF||wgtDefaults(); document.querySelectorAll('#wgtDlg input[data-sc]').forEach(i=>{ const b=WGT_DEF.base[i.dataset.sc][i.dataset.k]; if(b!=null) i.value=wgtFmt(b); }); wgtMark(); wgtMsg('기본값을 채웠습니다. 저장하면 이 값이 적용됩니다.'); });
 $('wgtHist').addEventListener('click',e=>{ const b=e.target.closest('button[data-del]'); if(b) wgtDelete(b.dataset.del); });
 
@@ -6114,7 +6193,7 @@ function renderOrgTop(p,team,pp,prov,scope){
   dsTitle('orgTitle','Organization',p,scope,pp.label,prov);
   /* 2026-11-16 사용자 「가중치 설정하는 부분이 잘 안 보임」 — 관리자 모드면 Organization 제목 줄에 바로(개인 순위의 가중 업무량가 이 가중치로 계산됨) */
   if(ADMIN){ const t=$('orgTitle'), wk=Object.keys(WGT_ITEMS||{}).sort(), wNow=wk.filter(k=>k<=mkey(Date.now())).pop();
-    if(t) t.insertAdjacentHTML('beforeend',`<div class="wgtcta"><span><b>KPI 가중치</b>${wNow?esc(wNow)+'부터 적용 중인 설정':'코드 기본값 사용 중'}${wk.length&&wk[wk.length-1]>(wNow||'')?' · '+esc(wk[wk.length-1])+'부터 예정':''}</span><button type="button" class="wgtctab" onclick="openWgt()">가중치 설정</button></div>`); }
+    if(t) t.insertAdjacentHTML('beforeend',`<div class="wgtcta"><span><b>KPI 가중치</b>${wNow?esc(wNow)+'부터 적용 중인 설정':'코드 기본값 사용 중'}${wk.length&&wk[wk.length-1]>(wNow||'')?' · '+esc(wk[wk.length-1])+'부터 예정':''}</span><button type="button" class="wgtctab sub" onclick="openWcmp()">적용 전후 비교</button><button type="button" class="wgtctab" onclick="openWgt()">가중치 설정</button></div>`); }
   orgSync(); const rows=orgTree(), avg=orgAvg(), T=rows.filter(r=>!r.off), F=orgFsg(orgRows('team'));
   const K=k=>OV_K.find(x=>x.k===k), f1=v=>v==null?'-':v.toFixed(1), f0=v=>v==null?'-':fmt(Math.round(v));
   $('orgTopSub').textContent=`처리 건수 = ${p.label} · 담당 장비 = 현재 담당기관 관리표${EQD&&EQD.made?' ('+EQD.made+')':''} 기준(담당자 없는 장비 제외) · 1인당 값은 팀장(장비)·팀장·신입(건수) 제외`;
