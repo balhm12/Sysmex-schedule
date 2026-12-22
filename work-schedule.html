@@ -1588,12 +1588,12 @@ function getScheduleNotes(teams, from, to){
   return out;
 }
 // ── 그룹장 코멘트 (2026-12-22) ──
-// 저장: /work-schedule/notes/{팀}/{id}/cm/{코멘트id} = {n 이름, t 내용, at 시각, r 'group'|'div'}
+// 저장: /work-schedule/notes/{팀}/{id}/cm/{코멘트id} = {n 이름, t 내용, at 시각, r 'group'|'div'|'admin'}
 // 코멘트 하나당 경로 하나만 PUT/DELETE — 특이사항 본문을 다시 올리지 않습니다.
 // 누가 그룹장인지: 이 화면은 로그인이 없어서, 같은 주소(balhm12.github.io)의 FS Portal 이
 // 승인된 그룹장·부문장 기기에 남겨 둔 표시(localStorage 'fstalk-role')로 판단합니다.
 // 화면에서 버튼을 보이는 기준일 뿐 보안 장치는 아닙니다(특이사항 자체가 그렇듯).
-const GL_ROLE_LABEL = {group:'그룹장', div:'부문장'};
+const GL_ROLE_LABEL = {group:'그룹장', div:'부문장', admin:'관리자'};
 function glRole(){
   try{
     const v = JSON.parse(localStorage.getItem('fstalk-role') || 'null');

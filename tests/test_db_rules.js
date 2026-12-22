@@ -82,7 +82,8 @@ ok(canWrite('/work-schedule/notes/west/20261106_abc/cm/k1', cm, nDb), '그룹장
 ok(canWrite('/work-schedule/notes/west/20261106_abc', Object.assign({}, note, { cm: { k1: cm } })), '코멘트를 지닌 특이사항 수정 저장');
 ok(!canWrite('/work-schedule/notes/west/20261106_abc/cm/k1', { n: '가명', at: NOW }, nDb), '내용 없는 코멘트 거부');
 ok(!canWrite('/work-schedule/notes/west/20261106_abc/cm/k1', Object.assign({}, cm, { t: 'x'.repeat(1001) }), nDb), '너무 긴 코멘트 거부');
-ok(!canWrite('/work-schedule/notes/west/20261106_abc/cm/k1', Object.assign({}, cm, { r: 'admin' }), nDb), '모르는 역할 거부');
+ok(canWrite('/work-schedule/notes/west/20261106_abc/cm/k1', Object.assign({}, cm, { r: 'admin' }), nDb), '관리자 코멘트 저장');
+ok(!canWrite('/work-schedule/notes/west/20261106_abc/cm/k1', Object.assign({}, cm, { r: 'boss' }), nDb), '모르는 역할 거부');
 ok(canWrite('/work-schedule/notes/west/20261106_abc/cm/k1', null, { 'work-schedule': { notes: { west: { '20261106_abc': Object.assign({}, note, { cm: { k1: cm } }) } } } }), '코멘트 삭제');
 ok(!canWrite('/work-schedule/memberOrder/west', ['가명A']), '쓰는 곳이 없는 memberOrder 는 읽기 전용');
 ok(canWrite('/work-schedule-backups/2026-11-06', { west: {} , east: { '2026-11-06': { '가명A': entry } } }), '근무 백업 저장');

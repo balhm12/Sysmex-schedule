@@ -324,7 +324,7 @@
             },
             "cm": {
               "$c": {
-                ".validate": "$c.length <= 24 && newData.hasChildren(['t','at']) && newData.child('t').isString() && newData.child('t').val().length <= 1000 && newData.child('at').isNumber() && (!newData.child('n').exists() || (newData.child('n').isString() && newData.child('n').val().length <= 40)) && (!newData.child('r').exists() || newData.child('r').val() === 'group' || newData.child('r').val() === 'div')"
+                ".validate": "$c.length <= 24 && newData.hasChildren(['t','at']) && newData.child('t').isString() && newData.child('t').val().length <= 1000 && newData.child('at').isNumber() && (!newData.child('n').exists() || (newData.child('n').isString() && newData.child('n').val().length <= 40)) && (!newData.child('r').exists() || newData.child('r').val() === 'group' || newData.child('r').val() === 'div' || newData.child('r').val() === 'admin')"
               }
             }
           }
