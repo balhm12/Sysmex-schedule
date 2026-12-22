@@ -383,6 +383,21 @@
   .notes-inst{font-weight:700;}
   .notes-dev{color:var(--ink-soft);white-space:nowrap;}
   .notes-text{white-space:pre-wrap;word-break:break-word;}
+  /* 그룹장 코멘트 — 본문 아래, 왼쪽 남색 줄로 작성자 글과 구분 */
+  .note-cm{white-space:normal;margin-top:8px;display:flex;flex-direction:column;gap:6px;}
+  .note-cm-item{border-left:3px solid var(--navy);background:#EEF3FB;border-radius:0 8px 8px 0;padding:6px 10px;}
+  .note-cm-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:11.5px;color:var(--navy);}
+  .note-cm-tag{font-size:11px;font-weight:700;color:#fff;background:var(--navy);border-radius:4px;padding:1px 6px;}
+  .note-cm-at{color:var(--ink-soft);font-size:11px;font-variant-numeric:tabular-nums;}
+  .note-cm-text{white-space:pre-wrap;word-break:break-word;margin-top:3px;color:var(--ink);font-size:12.5px;}
+  .note-cm-del{margin-left:auto;background:none;border:none;color:#C0392B;font-size:11.5px;font-weight:700;cursor:pointer;padding:4px 6px;min-height:32px;}
+  .note-cm-add{align-self:flex-start;background:none;border:1px solid var(--navy);color:var(--navy);border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;padding:6px 10px;min-height:36px;}
+  .note-cm-add:hover{background:#EEF3FB;}
+  .note-cm-form textarea{width:100%;box-sizing:border-box;font-size:16px;font-family:inherit;border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical;}
+  .note-cm-btns{display:flex;justify-content:flex-end;gap:6px;margin-top:6px;}
+  .note-cm-btns button{font-size:13px;font-weight:700;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);}
+  .note-cm-btns .cm-save{background:var(--navy);border-color:var(--navy);color:#fff;}
+  @media(max-width:600px){ .note-cm-add,.note-cm-del{min-height:44px;} .note-cm-btns button{min-height:44px;} }
   .notes-by{color:var(--ink-soft);white-space:nowrap;font-size:11.5px;}
   .notes-team{display:inline-block;font-size:10px;font-weight:700;color:#fff;background:var(--tc,var(--blue));border-radius:4px;padding:1px 6px;margin-right:5px;vertical-align:1px;}
   .notes-ops{white-space:nowrap;text-align:right;}
@@ -1556,7 +1571,8 @@ function getScheduleNotes(teams, from, to){
         text: String(n.text || ''),
         status: noteStatusOf(n.status),
         cat: noteCatOf(n.cat),
-        ts: n.ts || 0
+        ts: n.ts || 0,
+        cm: noteComments(n)
       };
       // 기간 판정은 '그 건이 언제 것인가'로 합니다 — 완료된 건은 끝낸 날 기준.
       const eff = noteEffDate(rec);
@@ -1570,6 +1586,104 @@ function getScheduleNotes(teams, from, to){
     return ea === eb ? (a.ts - b.ts) : (ea < eb ? -1 : 1);
   });
   return out;
+}
+// ── 그룹장 코멘트 (2026-12-22) ──
+// 저장: /work-schedule/notes/{팀}/{id}/cm/{코멘트id} = {n 이름, t 내용, at 시각, r 'group'|'div'}
+// 코멘트 하나당 경로 하나만 PUT/DELETE — 특이사항 본문을 다시 올리지 않습니다.
+// 누가 그룹장인지: 이 화면은 로그인이 없어서, 같은 주소(balhm12.github.io)의 FS Portal 이
+// 승인된 그룹장·부문장 기기에 남겨 둔 표시(localStorage 'fstalk-role')로 판단합니다.
+// 화면에서 버튼을 보이는 기준일 뿐 보안 장치는 아닙니다(특이사항 자체가 그렇듯).
+const GL_ROLE_LABEL = {group:'그룹장', div:'부문장'};
+function glRole(){
+  try{
+    const v = JSON.parse(localStorage.getItem('fstalk-role') || 'null');
+    if(v && GL_ROLE_LABEL[v.r] && v.n) return {r:v.r, n:String(v.n).slice(0,40)};
+  }catch(e){}
+  return null;
+}
+function noteComments(n){
+  const c = (n && n.cm) || {};
+  return Object.keys(c).map(k=>Object.assign({id:k}, c[k]))
+    .filter(x=>x && x.t)
+    .sort((a,b)=>(a.at||0)-(b.at||0));
+}
+function cmWhen(at){
+  const d = new Date(at || 0);
+  if(!at || isNaN(d)) return '';
+  const p2 = v=>String(v).padStart(2,'0');
+  return p2(d.getMonth()+1) + '/' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+}
+function noteCmUrl(team, id, cid){
+  return FIREBASE_URL + '/work-schedule/notes/' + team + '/' + encodeURIComponent(id) + '/cm/' + encodeURIComponent(cid) + '.json';
+}
+async function noteCmSend(method, team, id, cid, body){
+  if(!STORAGE_ENDPOINT){ showToast('⚠ 공유 저장소가 설정되지 않았습니다'); return false; }
+  try{
+    const opt = {method:method};
+    if(body){ opt.headers = {'Content-Type':'application/json'}; opt.body = JSON.stringify(body); }
+    const res = await fetchWithTimeout(noteCmUrl(team, id, cid), opt, 8000);
+    if(res.ok) return true;
+    showToast(res.status===401||res.status===403 ? '⚠ 접근 거부됨 — Firebase 규칙을 확인해주세요' : ('⚠ 코멘트 저장 실패 (' + res.status + ')'));
+    return false;
+  }catch(err){
+    showToast(err.message==='TIMEOUT' ? '⚠ 서버 응답이 없습니다' : '⚠ 서버에 연결할 수 없습니다 (네트워크/방화벽 확인)');
+    return false;
+  }
+}
+function noteCmHtml(n, gl){
+  const list = n.cm || [];
+  if(!list.length && !gl) return '';
+  let h = '<div class="note-cm">';
+  list.forEach(c=>{
+    const mine = gl && c.n === gl.n;
+    h += '<div class="note-cm-item">' +
+      '<div class="note-cm-head"><span class="note-cm-tag">' + escapeHtml(GL_ROLE_LABEL[c.r] || '그룹장') + ' 코멘트</span>' +
+        '<b>' + escapeHtml(c.n || '') + '</b><span class="note-cm-at">' + escapeHtml(cmWhen(c.at)) + '</span>' +
+        (mine ? '<button type="button" class="note-cm-del" data-cm-del="' + escapeHtml(c.id) + '" data-team="' + escapeHtml(n.team) + '" data-id="' + escapeHtml(n.id) + '" aria-label="코멘트 삭제" title="코멘트 삭제">삭제</button>' : '') +
+      '</div>' +
+      '<div class="note-cm-text">' + escapeHtml(c.t) + '</div>' +
+    '</div>';
+  });
+  if(gl) h += '<button type="button" class="note-cm-add" data-cm-add="1" data-team="' + escapeHtml(n.team) + '" data-id="' + escapeHtml(n.id) + '">' +
+    escapeHtml(GL_ROLE_LABEL[gl.r]) + ' 코멘트 달기</button>';
+  return h + '</div>';
+}
+function noteCmOpen(btn){
+  const box = btn.parentNode;
+  if(box.querySelector('.note-cm-form')) return;
+  const tk = btn.getAttribute('data-team'), id = btn.getAttribute('data-id');
+  const gl = glRole(); if(!gl) return;
+  btn.hidden = true;
+  const f = document.createElement('div');
+  f.className = 'note-cm-form';
+  f.innerHTML = '<textarea aria-label="코멘트 내용" rows="3" maxlength="1000" placeholder="지시·확인 사항을 적어 주세요"></textarea>' +
+    '<div class="note-cm-btns"><button type="button" class="cm-cancel">취소</button><button type="button" class="cm-save">코멘트 저장</button></div>';
+  box.appendChild(f);
+  const ta = f.querySelector('textarea'); ta.focus();
+  f.querySelector('.cm-cancel').onclick = ()=>{ f.remove(); btn.hidden = false; btn.focus(); };
+  f.querySelector('.cm-save').onclick = async ()=>{
+    const t = ta.value.trim();
+    if(!t){ alert('코멘트 내용을 입력해주세요.'); ta.focus(); return; }
+    const sv = f.querySelector('.cm-save'); sv.disabled = true; sv.textContent = '저장 중…';
+    const cid = Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    const c = {n:gl.n, t:t, at:Date.now(), r:gl.r};
+    if(await noteCmSend('PUT', tk, id, cid, c)){
+      const nd = notesData[tk] && notesData[tk][id];
+      if(nd){ nd.cm = nd.cm || {}; nd.cm[cid] = c; }
+      renderNotes();
+      showToast('코멘트를 남겼습니다');
+    } else { sv.disabled = false; sv.textContent = '코멘트 저장'; }
+  };
+}
+async function noteCmDelete(btn){
+  const tk = btn.getAttribute('data-team'), id = btn.getAttribute('data-id'), cid = btn.getAttribute('data-cm-del');
+  if(!confirm('이 코멘트를 삭제할까요?')) return;
+  if(await noteCmSend('DELETE', tk, id, cid)){
+    const nd = notesData[tk] && notesData[tk][id];
+    if(nd && nd.cm) delete nd.cm[cid];
+    renderNotes();
+    showToast('코멘트를 삭제했습니다');
+  }
 }
 function renderNotes(){
   const body = document.getElementById('notesBody');
@@ -1651,6 +1765,7 @@ function renderNotes(){
     return;
   }
   const showTeam = currentTeam === 'all';
+  const gl = glRole();
   body.innerHTML =
     '<table class="notes-table"><thead><tr>' +
       '<th style="width:86px;">날짜</th>' +
@@ -1683,7 +1798,7 @@ function renderNotes(){
         '<td class="notes-dev">' + escapeHtml(n.device || '—') + '</td>' +
         '<td class="notes-st"><span class="st-badge" style="' + noteStatusStyle(n.status) + '">' + escapeHtml(n.status) + '</span></td>' +
         '<td class="notes-by">' + escapeHtml(n.author || '—') + '</td>' +
-        '<td class="notes-text">' + escapeHtml(n.text) + '</td>' +
+        '<td class="notes-text">' + escapeHtml(n.text) + noteCmHtml(n, gl) + '</td>' +
         '<td class="notes-ops">' +
           // onclick 안에 id를 문자열로 박아 넣으면 id에 따옴표가 섞였을 때 코드가 깨진다.
           // 값은 data-* 로만 넘기고 핸들러는 아래에서 붙인다.
@@ -1694,6 +1809,8 @@ function renderNotes(){
     }).join('') +
     '</tbody></table>';
 
+  body.querySelectorAll('[data-cm-add]').forEach(btn=>{ btn.onclick = ()=>noteCmOpen(btn); });
+  body.querySelectorAll('[data-cm-del]').forEach(btn=>{ btn.onclick = ()=>noteCmDelete(btn); });
   body.querySelectorAll('.notes-ops button').forEach(btn=>{
     btn.onclick = ()=>{
       const tk = btn.getAttribute('data-team'), id = btn.getAttribute('data-id');
@@ -1784,7 +1901,7 @@ async function exportNotesExcel(){
   ws.getCell('A2').font = { bold:true, size:10, color:{argb:'FF4A5A78'} };
   ws.getCell('A2').alignment = { horizontal:'center' };
 
-  const HEAD = ['날짜','요일','팀','구분','기관','장비','상태','완료일','작성자','특이사항'];
+  const HEAD = ['날짜','요일','팀','구분','기관','장비','상태','완료일','작성자','특이사항','그룹장 코멘트'];
   const CAT_FILL = {'기술':'FFCCFBF1', '고객':'FFF3E8FF', '일반':'FFFFEDD5'};
   const hr = 4;
   HEAD.forEach((h,i)=>{
@@ -1803,15 +1920,16 @@ async function exportNotesExcel(){
     const red = isWeekendDate(eff) || !!offDayName(eff);
     const dateCell = (n.carried ? '이월 ' : '') + eff + (eff !== n.date ? ' (발생 ' + n.date + ')' : '');
     const vals = [dateCell, wk, TEAMS[n.team] ? TEAMS[n.team].label : n.team,
-                  noteCatLabel(n.cat), n.inst, n.device, n.status, n.doneAt || '', n.author, n.text];
+                  noteCatLabel(n.cat), n.inst, n.device, n.status, n.doneAt || '', n.author, n.text,
+                  (n.cm || []).map(c=>(GL_ROLE_LABEL[c.r] || '그룹장') + ' ' + (c.n||'') + ' ' + cmWhen(c.at) + ': ' + c.t).join('\n')];
     vals.forEach((v,ci)=>{
       const c = ws.getCell(r, ci+1);
       c.value = sanitizeForExcel(v);
-      c.alignment = { vertical:'top', wrapText: ci===4 || ci===9 };
+      c.alignment = { vertical:'top', wrapText: ci===4 || ci===9 || ci===10 };
       if(ci <= 3 || ci === 6 || ci === 7 || ci === 8) c.alignment = { horizontal:'center', vertical:'top' };
     });
     if(red){ ws.getCell(r,1).font = { color:{argb:'FFDC2626'}, bold:true }; ws.getCell(r,2).font = { color:{argb:'FFDC2626'}, bold:true }; }
-    if(n.carried){ for(let c=1;c<=10;c++) ws.getCell(r,c).fill = { type:'pattern', pattern:'solid', fgColor:{argb:'FFFFFBEB'} }; }
+    if(n.carried){ for(let c=1;c<=11;c++) ws.getCell(r,c).fill = { type:'pattern', pattern:'solid', fgColor:{argb:'FFFFFBEB'} }; }
     const tHex = TEAMS[n.team] ? TEAMS[n.team].hex : null;
     if(tHex){
       const tc = ws.getCell(r, 3);
@@ -1826,16 +1944,16 @@ async function exportNotesExcel(){
     ws.getRow(r).height = Math.min(90, Math.max(16, Math.ceil(String(n.text||'').length / 40) * 15));
   });
   // 날짜 칸은 '이월' 표시가 붙어도 잘리지 않을 만큼 둔다
-  [26, 7, 13, 8, 22, 14, 9, 12, 10, 44].forEach((w,i)=>{ ws.getColumn(i+1).width = w; });
+  [26, 7, 13, 8, 22, 14, 9, 12, 10, 44, 36].forEach((w,i)=>{ ws.getColumn(i+1).width = w; });
   for(let r = hr; r <= hr + rows.length; r++){
-    for(let c = 1; c <= 10; c++){
+    for(let c = 1; c <= 11; c++){
       ws.getCell(r,c).border = {
         top:{style:'thin',color:{argb:LINE}}, bottom:{style:'thin',color:{argb:LINE}},
         left:{style:'thin',color:{argb:LINE}}, right:{style:'thin',color:{argb:LINE}}
       };
     }
   }
-  ws.autoFilter = { from:{row:hr, column:1}, to:{row:hr + rows.length, column:10} };
+  ws.autoFilter = { from:{row:hr, column:1}, to:{row:hr + rows.length, column:11} };
   ws.views = [{ state:'frozen', ySplit: hr }];
   ws.pageSetup = { fitToPage:true, fitToWidth:1, fitToHeight:0, orientation:'landscape' };
 
@@ -2024,6 +2142,8 @@ function openNotePanel(opts){
       ts: existing && existing.ts ? existing.ts : Date.now(),
       updatedAt: new Date().toISOString()
     };
+    // 그룹장 코멘트는 특이사항 안(cm)에 있으므로, 수정해 다시 올릴 때 빠뜨리면 지워집니다.
+    if(existing && existing.cm) note.cm = existing.cm;
     // 팀을 바꿔 저장한 경우에는 옮기는 것이므로, 새 위치에 쓴 뒤 옛 위치를 지웁니다.
     const id = opts.id || newNoteId(date);
     const ok = await saveNoteToServer(team, id, note);

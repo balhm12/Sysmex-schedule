@@ -75,6 +75,15 @@ const note = { date: '2026-11-06', inst: '가명병원', device: 'XN', author: '
 ok(canWrite('/work-schedule/notes/west/20261106_abc', note), '특이사항 저장');
 ok(!canWrite('/work-schedule/notes/west/20261106_abc', Object.assign({}, note, { text: undefined })), '내용 없으면 거부');
 ok(!canWrite('/work-schedule/notes', {}), '특이사항 통째 덮어쓰기 금지');
+// 그룹장 코멘트(2026-12-22): 특이사항 안 cm/{id} 한 건씩
+const nDb = { 'work-schedule': { notes: { west: { '20261106_abc': note } } } };
+const cm = { n: '가명그룹장', t: '확인 바랍니다', at: NOW, r: 'group' };
+ok(canWrite('/work-schedule/notes/west/20261106_abc/cm/k1', cm, nDb), '그룹장 코멘트 저장');
+ok(canWrite('/work-schedule/notes/west/20261106_abc', Object.assign({}, note, { cm: { k1: cm } })), '코멘트를 지닌 특이사항 수정 저장');
+ok(!canWrite('/work-schedule/notes/west/20261106_abc/cm/k1', { n: '가명', at: NOW }, nDb), '내용 없는 코멘트 거부');
+ok(!canWrite('/work-schedule/notes/west/20261106_abc/cm/k1', Object.assign({}, cm, { t: 'x'.repeat(1001) }), nDb), '너무 긴 코멘트 거부');
+ok(!canWrite('/work-schedule/notes/west/20261106_abc/cm/k1', Object.assign({}, cm, { r: 'admin' }), nDb), '모르는 역할 거부');
+ok(canWrite('/work-schedule/notes/west/20261106_abc/cm/k1', null, { 'work-schedule': { notes: { west: { '20261106_abc': Object.assign({}, note, { cm: { k1: cm } }) } } } }), '코멘트 삭제');
 ok(!canWrite('/work-schedule/memberOrder/west', ['가명A']), '쓰는 곳이 없는 memberOrder 는 읽기 전용');
 ok(canWrite('/work-schedule-backups/2026-11-06', { west: {} , east: { '2026-11-06': { '가명A': entry } } }), '근무 백업 저장');
 ok(!canWrite('/work-schedule-backups', null), '근무 백업 전체 삭제 금지');
