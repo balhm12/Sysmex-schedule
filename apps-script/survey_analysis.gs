@@ -466,6 +466,40 @@ function hasKeyword_(text, list) {
   return list.some(k => text.indexOf(k) !== -1 && !isNegated_(text, k));
 }
 
+/* ===== 요청·희망 표현 (2026-12-25, 사용자 결정) =====================
+ * 왜 필요한가: 지금 분류는 **불만 단어가 있어야만** 개선요청이 된다. 그래서 불만 단어
+ * 없이 요청만 있는 의견이 구조적으로 빠진다. 실측(12/21 접수):
+ *   "자주 방문해주시면 좋겠습니다 / 너무 바쁘신 것 같습니다"
+ * → 방문 빈도를 늘려 달라는 요청인데 '좋겠'의 '좋'(PRAISE_KW) 때문에 **칭찬**으로 집계됐다.
+ *
+ * **'해주세요'를 요청 신호로 쓰지 않는 이유(중요)**: 한국어에서 「~해주세요」는 요청형이자
+ * 구어의 칭찬 서술(「~해주셔요」=「~해주십니다」)이기도 하다. 실데이터 618건에서
+ * "설명도 잘해주세요"·"친절하게 잘 알려주세요"·"자세하게 해주세요"·"더 봐주세요"는
+ * **전부 칭찬**이었고 요청은 한 건도 없었다. 이걸 신호로 쓰면 칭찬 5건이 즉시 오탐된다 —
+ * NEGATION_RE 쪽에서 네 번 반복한 실수를 반대편에서 되풀이하는 것이다.
+ *
+ * 그래서 **명시적 희망·요청형**만 쓴다.
+ *
+ * '바랍니다'를 단독으로 쓰지 않는 이유: "항상 건강하시길 바랍니다"처럼 **덕담**에도 쓰인다
+ * (시험에서 잡혔다). 행동을 청하는 「~주시기/주시길 바랍니다」 형태로만 좁힌다 —
+ * '하시길·되시길'(덕담)과 '주시길'(요청)이 갈리는 지점이다. */
+const REQUEST_RE = /면 좋겠|으면 좋겠|면좋겠|주시기 바랍|주시길 바랍|주시기를 바랍|주시기바랍|바라겠습니다|요청드립|요청드려|건의|보완해|보완 해/;
+
+/* 재방문 희망·인사성 당부는 요청으로 보지 않는다.
+ * 실측: "계속 담당해주셨으면 좋겠어요" · "다음에 또 방문해주시면 좋겠습니다" ·
+ * "앞으로도 같은 엔지니어분이 와주시면 좋겠네요" — 셋 다 **칭찬**이다(같은 사람을 다시
+ * 보내 달라는 뜻). 이걸 거르지 않으면 가장 좋은 칭찬이 확인필요로 밀려난다.
+ * '부탁'도 넣는다 — "앞으로도 잘 부탁드립니다" 류 인사가 실데이터에 8건 있었다. */
+const REQUEST_EXCL_RE = /또 |또\s*와|계속|같은 |다음에|앞으로|부탁|내년에도|쭉 |오래오래/;
+
+/* 한계(알고 두는 것): 판정이 글 전체 단위라, 인사성 당부와 실질 요청이 한 글에 섞이면
+ * (예: "앞으로도 잘 부탁드립니다. 그런데 점검 주기를 늘려주시면 좋겠습니다") 요청 쪽을
+ * 놓친다. 칭찬을 확인필요로 밀어내는 것보다 낫다고 보고 정확도를 택했다 —
+ * 남는 것은 서술형응답 시트의 검수결과 열로 사람이 잡는다. */
+function isRequest_(text) {
+  return REQUEST_RE.test(text) && !REQUEST_EXCL_RE.test(text);
+}
+
 /* 서술형응답 시트용 분류.
  *
  * 고과 반영 자료로 쓰이므로 형평성 원칙을 명시한다:
@@ -475,7 +509,9 @@ function hasKeyword_(text, list) {
  *     점수만으로 심각·개선요청을 만들지 않는다. 이전에는 칭찬 문장이라도 점수가 낮으면
  *     '심각'으로 뒤집혀, FSR이 소명할 수 없는 낙인이 찍혔다.
  *  ③ 텍스트와 점수가 어긋나면(칭찬 문구인데 저점수 등) '확인필요'로 표시해 사람이 판단한다.
- *     자동으로 어느 한쪽을 택하지 않는다. */
+ *     자동으로 어느 한쪽을 택하지 않는다.
+ *  ④ 불만 단어 없이 요청·희망 표현만 있으면 '확인필요(요청 표현)'으로 표시한다.
+ *     개선요청으로 넣지 않는 이유도 ②③과 같다 — 기계가 FSR에게 낙인을 찍지 않는다. */
 function classify_(t, avgScore) {
   const text = String(t || '').trim();
   if (!text) return '(의견없음)';               // ① 텍스트 없으면 분류 안 함
@@ -492,6 +528,11 @@ function classify_(t, avgScore) {
 
   if (severe)  return '🚨 심각(즉시조치)';
   if (improve) return '개선요청';
+  // ④ 불만 단어는 없지만 요청·희망 표현만 있는 의견: 개선요청으로 단정하지 않고
+  //    사람이 보도록 표시한다. 개선요청으로 넣으면 칭찬 섞인 요청까지 FSR 개선요청으로
+  //    집계돼 고과에 불리하게 작용한다(형평성 원칙 ②③과 같은 이유).
+  //    praise 보다 먼저 보는 이유: '좋겠'은 '좋'을 포함해 그냥 두면 늘 칭찬이 된다.
+  if (isRequest_(text)) return '확인필요(요청 표현)';
   if (praise || courtesy) {
     // ③ 칭찬 문구인데 점수가 낮으면 단정하지 않고 사람이 확인하도록 표시
     return (avgScore !== '' && avgScore <= CONFIG.ALERT_THRESHOLD) ? '확인필요(문구·점수 불일치)' : '칭찬';
@@ -512,7 +553,7 @@ function classify_(t, avgScore) {
  * 조치 내용 열은 저점수 대응 기록에도 쓰이는데, 거기에는 분류명이 아닌 문장이 들어가므로
  * (예: "유선 사과 후 재방문") 아래 목록과 정확히 일치할 때만 보정으로 인정해 충돌을 피한다. */
 const MANUAL_CLASSES = ['🚨 심각(즉시조치)', '심각', '개선요청', '칭찬', '단순의견',
-                        '확인필요(문구·점수 불일치)', '(의견없음)'];
+                        '확인필요(문구·점수 불일치)', '확인필요(요청 표현)', '(의견없음)'];
 function manualClass_(review, action) {
   if (String(review).trim() !== '오분류') return '';
   const v = String(action || '').trim();
@@ -1725,6 +1766,11 @@ function refreshDashboard() {
     tRules.push(SpreadsheetApp.newConditionalFormatRule()
       .whenTextContains('심각').setBackground('#FCE8E6').setFontColor('#CC0000').setBold(true)
       .setRanges([clsRange]).build());
+    // 확인필요 행은 주황색 — 판정이 아니라 "사람이 봐 달라"는 표시이므로 적색을 피한다
+    // (정제데이터 '확인필요' 열과 같은 기준).
+    tRules.push(SpreadsheetApp.newConditionalFormatRule()
+      .whenTextContains('확인필요').setBackground('#FFF3E0').setFontColor('#B06000')
+      .setRanges([clsRange]).build());
     txt.setConditionalFormatRules(tRules);
     // 검수결과 열 드롭다운 (정확 / 오분류)
     const rule = SpreadsheetApp.newDataValidation().requireValueInList(['정확', '오분류'], true).build();
@@ -1761,7 +1807,8 @@ function refreshDashboard() {
   const nMis = tRows.length - tOk.length;
   const gC = {};
   tOk.forEach(r => (gC[r[6]] = (gC[r[6]] || 0) + 1));
-  const order = ['🚨 심각(즉시조치)', '확인필요(문구·점수 불일치)', '개선요청', '단순의견', '칭찬', '(의견없음)'];
+  const order = ['🚨 심각(즉시조치)', '확인필요(문구·점수 불일치)', '확인필요(요청 표현)',
+                 '개선요청', '단순의견', '칭찬', '(의견없음)'];
   const byCls = order.filter(k => gC[k]).map(k => [k, gC[k]]);
   if (byCls.length) {
     dash.getRange(row, 1)

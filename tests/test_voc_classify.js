@@ -25,6 +25,9 @@ const parts = [
   ['PRAISE_KW', /const PRAISE_KW\s*=[\s\S]*?\];/],
   ['COURTESY_KW', /const COURTESY_KW\s*=.*?\];/],
   ['COURTESY_MIN_LEN', /const COURTESY_MIN_LEN\s*=\s*\d+;/],
+  ['REQUEST_RE', /const REQUEST_RE\s*=.*?;/],
+  ['REQUEST_EXCL_RE', /const REQUEST_EXCL_RE\s*=.*?;/],
+  ['isRequest_', /function isRequest_[\s\S]*?\n}/],
   ['NEGATION_RE', /const NEGATION_RE\s*=.*?;/],
   ['isNegated_', /function isNegated_[\s\S]*?\n}/],
   ['RESOLVED_RE', /const RESOLVED_RE\s*=.*?;/],
@@ -35,7 +38,8 @@ const parts = [
 
 const CONFIG = { ALERT_THRESHOLD: 3 };
 const mod = new Function('CONFIG',
-  parts.join('\n') + '\nreturn { classify_, isNegated_, isResolved_, NEGATION_RE, RESOLVED_RE };'
+  parts.join('\n') + '\nreturn { classify_, isNegated_, isResolved_, isRequest_,'
+  + ' NEGATION_RE, RESOLVED_RE, REQUEST_RE, REQUEST_EXCL_RE };'
 )(CONFIG);
 
 let pass = 0;
@@ -122,13 +126,66 @@ eq(cls('장비가 멈췄는데 아무 말이 없었습니다', 1), '단순의견
 eq(cls('설명을 이해하기 쉽게 해주셨습니다', 2), '확인필요(문구·점수 불일치)',
    '[형평성] 칭찬 문구 + 저점수는 단정하지 않고 사람이 확인한다');
 
-/* ── 7. 사전 자체 점검 ──────────────────────────────────────────────────── */
+/* ── 7. 요청·희망 표현 축 (2026-12-25) ──────────────────────────────────────
+ * 아래 9건은 실데이터 618건에서 요청·희망 표현이 걸린 **전부**다.
+ * 실질 요청은 1건뿐이고 나머지 8건은 재방문 희망·인사성 당부다 — 이 비율이
+ * 이 축의 난이도를 그대로 보여 준다(넓히면 바로 칭찬을 잡아먹는다). */
+
+/* 7a. 실질 요청 — 불만 단어가 없어 예전에는 '좋'(PRAISE_KW) 때문에 칭찬이었다 */
+eq(cls('자주 방문해주시면 좋겠습니다\n너무 바쁘신것 같습니다'), '확인필요(요청 표현)',
+   '[요청] "자주 방문해주시면 좋겠습니다" → 확인필요(요청 표현)');
+
+/* 7b. 재방문 희망·인사성 당부 — 같은 사람을 또 보내 달라는 뜻이라 칭찬이다 */
+[
+  '항상 친절하시고 모르는거 궁금한거 있으면 언제든지 전화주라고하셔서 너무 좋아요! 선생님이 계속 담당해주셨으면 좋겠어요!',
+  '매우 친절하시고 완벽하게 장비 점검을 해주셔서 너무만족합니다 다음에 또 방문해주시면 좋겠습니다',
+  '앞으로도 같은 엔지니어분이 와주시면 좋겠네요',
+  '항상 친절하고 빠르게 해결해주셔서 감사합니다 ~ 앞으로도 잘 부탁드려요',
+  '빠른 점검 감사합니다 다음에도 잘 부탁드려요.',
+].forEach(t => eq(cls(t), '칭찬', '[재방문 희망] ' + t.slice(0, 24) + '…'));
+eq(cls('잘부탁드립니다'), '단순의견', '[인사] "잘부탁드립니다" 는 요청이 아니다');
+
+/* 7c. '해주세요'는 요청 신호가 아니다 — 구어 칭찬 서술과 구분되지 않는다.
+ *     실데이터에서 이 형태는 전부 칭찬이었다(요청 0건). */
+[
+  '너무 친절 하고 설명도 잘해주세요',
+  '친절하게 잘 알려주세요',
+  '엄청 친절하시구 점검 후에 설명도 자세하게 해주세요 !!',
+  '말씀드린 내용 말고도 항상 추가적으로 친절하게 더 봐주세요!',
+  '설명을 너무 잘 해주세요',
+].forEach(t => eq(cls(t), '칭찬', '[해주세요=칭찬] ' + t.slice(0, 20) + '…'));
+
+/* 7d. 덕담의 '바랍니다'는 요청이 아니다 (시험이 실제로 잡아낸 오탐) */
+eq(cls('항상 건강하시길 바랍니다'), '단순의견',
+   '[덕담] "건강하시길 바랍니다" 는 요청이 아니다 — \'바랍니다\' 단독은 쓰지 않는다');
+eq(cls('좋은 하루 되시길 바랍니다'), '칭찬',
+   '[덕담] "되시길 바랍니다" 도 요청이 아니다');
+eq(cls('점검 주기를 늘려 주시기 바랍니다'), '확인필요(요청 표현)',
+   '[요청] "주시기 바랍니다" 는 행동을 청하는 요청이다');
+
+/* 7e. 불만 단어가 함께 있으면 개선요청이 이긴다(요청보다 강한 신호) */
+eq(cls('설명이 부족하니 다음에는 보완해 주시기 바랍니다'), '개선요청',
+   '[우선순위] 불만 단어가 있으면 요청 표현보다 개선요청이 앞선다');
+
+/* 7f. 요청 표현은 후속 조치 대상(VOC_NEG_CATS)에 들어가지 않는다 */
+eq(/확인필요/.test(src.match(/const VOC_NEG_CATS\s*=.*?;/)[0]), false,
+   '[범위] VOC_NEG_CATS 에 확인필요가 들어가면 안 된다(FSR 고과·포털 조치 대상이 된다)');
+eq(/확인필요\(요청 표현\)/.test(src.match(/const MANUAL_CLASSES[\s\S]*?\];/)[0]), true,
+   '[보정] MANUAL_CLASSES 에 확인필요(요청 표현) 가 있다(사람이 지정할 수 있어야 한다)');
+eq(/확인필요\(요청 표현\)/.test(src.match(/const order = \['🚨[\s\S]*?\];/)[0]), true,
+   '[표시] 대시보드 분류 표 순서에 확인필요(요청 표현) 가 있다');
+
+/* ── 8. 사전 자체 점검 ──────────────────────────────────────────────────── */
 eq(/없게/.test(String(mod.NEGATION_RE)), true, '[사전] NEGATION_RE 에 \'없게\' 가 있다');
 eq(/해주십니/.test(String(mod.RESOLVED_RE)), true, '[사전] RESOLVED_RE 에 \'해주십니\' 가 있다');
 eq(/해주십\||해주십\//.test(String(mod.RESOLVED_RE)), false,
    '[사전] RESOLVED_RE 에 \'해주십\' 단독이 들어가면 안 된다(요청문까지 지운다)');
 eq(/없도록|않도록/.test(String(mod.NEGATION_RE)), false,
    '[사전] NEGATION_RE 에 \'없도록·않도록\' 이 들어가면 안 된다(요청문까지 지운다)');
+eq(/해주세요|해 주세요|주세요/.test(String(mod.REQUEST_RE)), false,
+   '[사전] REQUEST_RE 에 \'주세요\' 가 들어가면 안 된다(구어 칭찬 서술과 구분 불가)');
+eq(/부탁/.test(String(mod.REQUEST_EXCL_RE)), true,
+   '[사전] REQUEST_EXCL_RE 에 \'부탁\' 이 있다(인사성 당부 제외)');
 
 if (fails.length) {
   console.error('test_voc_classify: ' + fails.length + '건 실패 / ' + (pass + fails.length) + '항목');
