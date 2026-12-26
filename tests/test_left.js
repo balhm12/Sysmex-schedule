@@ -127,6 +127,36 @@ const PR = '이번 년도', PV = '직전 년도';
   ok(P.team['FS EAST'].members.length === 3, '사본 계산: 퇴사 다음 달 인원 3명');
 }
 
+/* ⑥ 기간마다 인원이 다를 때의 가중 평균·직원용 분모(리뷰 지적 2건 회귀) — 비교 기간 EAST 2명 각 1건 · WEST 1명 3건, 선택 기간 전에 EAST 1명 퇴사 */
+{
+  const { sliceFunction } = require('../fsg-report/tools/extract-kpi-core');
+  const R6 = [['테스트갑', 'FS EAST', 'T1'], ['테스트을', 'FS EAST', 'T1'], ['테스트병', 'FS WEST', 'T1']], L6 = { '테스트을': '2026-12-31' };
+  const raw6 = [rec('테스트갑', T(2026, 12, 3), '고장 수리', '병원1'), rec('테스트을', T(2026, 12, 4), '고장 수리', '병원2'),
+    rec('테스트병', T(2026, 12, 5), '고장 수리', '병원3'), rec('테스트병', T(2026, 12, 8), '고장 수리', '병원3'), rec('테스트병', T(2026, 12, 9), '고장 수리', '병원3'),
+    rec('테스트갑', T(2027, 1, 5), '고장 수리', '병원1'), rec('테스트병', T(2027, 1, 6), '고장 수리', '병원3')];
+  const opt6 = left => ({ teams: TEAMS, gradeNow: Object.fromEntries(R6.map(r => [r[0], r[2]])), exclAvg: [], sel: ['2027-01'], cmp: ['2026-12'], trend: [], labels: {}, left });
+  const P6 = buildProdData(raw6, R6, opt6(L6)), P60 = buildProdData(raw6, R6, opt6());
+  ok(P6.team['FS EAST'].n_core === 1 && P6.team['FS EAST'].n_core_p[PR] === 1 && P6.team['FS EAST'].n_core_p[PV] === 2 && P6.team['FS EAST'].n_p[PV] === 2 && P6.company.n_p[PR] === 2 && P6.company.n_p[PV] === 3, '기간별 인원(n_p·n_core_p) 보존');
+  ok(JSON.stringify(buildProdData(raw6, R6, opt6({}))) === JSON.stringify(P60), 'left 없음 = left {} (글자 그대로)');
+  /* 지적 1: Overview FSG 1인당 = 팀 값의 인원 가중 평균(renderOverview 의 wavg 를 떼어 씀) */
+  const ov = html.slice(html.indexOf('function renderOverview('));
+  const wl = ov.slice(ov.indexOf('  function wavg('), ov.indexOf('\n', ov.indexOf('  function wavg(')));
+  const wavgOf = D => new Function('DATA', 'top', wl + '\nreturn wavg;')(D, TEAMS);
+  const w = wavgOf(P6);
+  ok(near(w('case_avg_core', PV), 5 / 3) && near(w('case_avg_core', PR), 1), 'FSG 1인당 처리 건수: 비교 기간 5/3(그 기간 인원 3명), 선택 기간 1 — 받은 값 ' + w('case_avg_core', PV));
+  ok(near(wavgOf(P60)('case_avg_core', PV), 5 / 3), '퇴사자 없을 때도 같은 값');
+  /* 지적 2: 직원용 화면 staffScrub — 단위 합계 ÷ 그 기간 인원 = 원본 값 */
+  const W6 = { months: ['2026-12', '2027-01'], rev: '', u: {} };
+  ['FS WEST', 'FS EAST'].forEach(u => { W6.u[u] = { a: [0, 0], c: [0, 0] }; });
+  ['2026-12', '2027-01'].forEach((m, i) => { const Q = buildProdData(raw6, R6, Object.assign(opt6(L6), { sel: [m], cmp: [] }));
+    Object.keys(Q.person).forEach(n => { const u = Q.person[n].team, v = Q.person[n].score[PR] || 0; W6.u[u].a[i] += v; W6.u[u].c[i] += v; }); });
+  const scrub = new Function('STAFF_SW', 'WGT_REV', 'PROD_UNITS', 'ROSTER', sliceFunction(html, 'staffHasScore') + '\n' + sliceFunction(html, 'staffScrub') + '\nreturn staffScrub;');
+  const S6 = JSON.parse(JSON.stringify(P6)); S6.sel_months = ['2027-01']; S6.cmp_months = ['2026-12'];
+  scrub(W6, '', TEAMS, R6)(S6);
+  ['score_avg', 'score_avg_core'].forEach(k => ok(near(S6.team['FS EAST'][k][PV], P6.team['FS EAST'][k][PV]) && near(S6.team['FS EAST'][k][PR], P6.team['FS EAST'][k][PR]), '직원용 EAST ' + k + ' = 원본(비교·선택 기간)'));
+  ok(near(S6.company.score_avg[PV], P6.company.score_avg[PV]) && near(S6.company.score_avg[PR], P6.company.score_avg[PR]), '직원용 FSG 1인당 = 원본(비교 ' + P6.company.score_avg[PV] + ' / 받은 값 ' + S6.company.score_avg[PV] + ')');
+}
+
 /* ⑤ 상수 표기 — 보고서 엔진·PC 올리기가 정규식으로 읽는다 */
 {
   ok(/^const LEFT=\{[^}\n]*\};$/m.test(html), 'fsg-kpi.html: const LEFT={…}; 한 줄');

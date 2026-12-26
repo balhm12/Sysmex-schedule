@@ -271,7 +271,7 @@ function buildProdData(RAW, ROSTER, opt){
   Object.keys(memberTeam).forEach(function(n){ person[n] = personEntry(n, memberTeam[n]); });
 
   function teamEntry(members){
-    var o = {group_case:{}, mttr:{}, case:{}, month:{}, total_case:{}, score:{}, score_group:{}, score_avg:{}};
+    var o = {group_case:{}, mttr:{}, case:{}, month:{}, total_case:{}, score:{}, score_group:{}, score_avg:{}, n_p:{}};
     PERIODS.forEach(function(pr){
       var gc={}, ms={}, cs={}, mo={}, tot=0, sc=0, sg={};
       GROUPS.forEach(function(g){ gc[g]=0; ms[g]=[0,0]; sg[g]=0; }); BUCKETS.forEach(function(b){ cs[b]=0; });
@@ -284,7 +284,7 @@ function buildProdData(RAW, ROSTER, opt){
       o.mttr[pr] = {}; GROUPS.forEach(function(g){ if (ms[g][1]) o.mttr[pr][g] = {avg: r2(ms[g][0]/ms[g][1]), n: ms[g][1]}; sg[g] = r2(sg[g]); });
       o.score[pr] = r2(sc); o.score_group[pr] = sg;
       var nAct = members.filter(function(m){ return activeIn(m, pr); }).length;   /* 분모 = 그 칸에 있던 인원(퇴사자 제외) */
-      o.score_avg[pr] = nAct ? r2(o.score[pr]/nAct) : 0;
+      o.score_avg[pr] = nAct ? r2(o.score[pr]/nAct) : 0; o.n_p[pr] = nAct;   /* n_p = 칸마다 1인당 분모(가중 평균·직원용 화면이 그 기간 인원으로 쓰게) */
     });
     return o;
   }
@@ -319,9 +319,10 @@ function buildProdData(RAW, ROSTER, opt){
   });
   Object.keys(person).forEach(function(n){ person[n].grade_index = IDX[n]; });
   Object.keys(team).forEach(function(t){ var core = team[t].members.filter(function(n){ return !EXA[n]; });
-    team[t].n_core = core.length; team[t].score_avg_core = {}; team[t].case_avg_core = {}; team[t].index_avg = {};
+    team[t].n_core = core.length; team[t].n_core_p = {}; team[t].score_avg_core = {}; team[t].case_avg_core = {}; team[t].index_avg = {};
     PERIODS.forEach(function(pr){
       var core = ALLM[t].filter(function(n){ return !EXA[n] && activeIn(n, pr); });   /* 칸마다 그 기간 인원(퇴사자 제외) — opt.left 가 없으면 위 core 와 같음 */
+      team[t].n_core_p[pr] = core.length;
       team[t].score_avg_core[pr] = core.length ? r2(core.reduce(function(a,n){ return a + (person[n].score[pr]||0); }, 0)/core.length) : 0;
       team[t].case_avg_core[pr] = core.length ? r2(core.reduce(function(a,n){ return a + (person[n].total_case[pr]||0); }, 0)/core.length) : 0;
       var iv = core.map(function(n){ return IDX[n][pr]; }).filter(function(v){ return v != null; });
