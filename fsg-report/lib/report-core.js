@@ -41,13 +41,15 @@ const round1 = v => Math.round(v * 10) / 10;                  // Apps Script rou
 const monthOf = ms => { const d = new Date(ms); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1 }; };
 const inMonths = (ms, months) => { const o = monthOf(ms); return months.some(x => x.y === o.y && x.m === o.m); };
 
-/* 로스터: [[성명, 팀, 직급], ...] → {map, teamInfo} (Apps Script readRoster_ 와 같은 의미) */
-function rosterInfo(roster) {
+/* 로스터: [[성명, 팀, 직급], ...] → {map, teamInfo} (Apps Script readRoster_ 와 같은 의미)
+   gone(name) 이 참인 사람(보고 기간 시작 전에 퇴사)은 인원(count)에서만 뺀다 — map 에는 남겨 지난 활동이 「로스터 미매핑」으로 빠지지 않게 */
+function rosterInfo(roster, gone) {
   const map = {}, teamInfo = {};
   roster.forEach(([name, team, grade]) => {
     if (!name) return;
     map[name] = { team, grade };
     if (!teamInfo[team]) teamInfo[team] = { leader: '', count: 0 };
+    if (gone && gone(name)) return;
     teamInfo[team].count++;
     if (grade === '팀장') teamInfo[team].leader = name;
   });
@@ -67,7 +69,11 @@ function buildReport(opt) {
   const cutEnd = cutEndMs(opt.cut);
   const RAWC = raw.filter(r => r.t != null && r.t < cutEnd);
   const CORE = kpiCore(RAWC, roster, { teams, excluded: EXCLUDED });
-  const rows = CORE.rows, R = rosterInfo(roster);
+  /* 퇴사자(opt.left 또는 opt.prod.left = {성명: 마지막 근무일}, 대시보드 fsg-kpi.html LEFT) — 보고 기간 시작일이 마지막 근무일 다음 날 이후면
+     인원·1인당 분모에서 뺀다. 활동의 팀 배정(kpiCore)은 명단 전체 그대로 */
+  const LEFT = opt.left || (opt.prod && opt.prod.left) || {}, m0 = period.months[0], pStart = m0.y + '-' + String(m0.m).padStart(2, '0') + '-01';
+  const gone = name => !!(LEFT[name] && pStart > LEFT[name]);
+  const rows = CORE.rows, R = rosterInfo(roster, gone);
   const teamOf = name => CORE.memberTeam[name];
 
   const excluded = {
@@ -254,7 +260,7 @@ function buildReport(opt) {
     const gradeNow = {}; roster.forEach(r => gradeNow[r[0]] = r[2]);
     const newbie = pr.newbie || [];
     const prod = buildProdData(RAWC, prodRoster, { teams: units, teamGroups: groups, gradeNow, exclAvg: roster.filter(r => r[2] === '팀장' || newbie.indexOf(r[0]) >= 0).map(r => r[0]),
-      gradeHist: pr.gradeHist || [], weights: pr.weights || [], sel, cmp, labels: { '이번 년도': period.label, '직전 년도': '직전 기간', '전체 누적': '전체 기간' } });
+      gradeHist: pr.gradeHist || [], left: LEFT, weights: pr.weights || [], sel, cmp, labels: { '이번 년도': period.label, '직전 년도': '직전 기간', '전체 누적': '전체 기간' } });
     const label = u => { const m = String(u || '').match(/^FS (\S+)(?: (\S+))?$/); return m ? (m[2] ? m[1][0] + m[1].slice(1).toLowerCase() + '·' + m[2] : m[1][0] + m[1].slice(1).toLowerCase()) : u; };
     const list = Object.keys(prod.person).map(n => { const p = prod.person[n], cur = p.score['이번 년도'] || 0, prev = p.score['직전 년도'] || 0;
       return { name: n, unit: p.team, unitLabel: label(p.team), grade: gradeNow[n] || '', newbie: newbie.indexOf(n) >= 0, score: cur, count: p.total_case['이번 년도'] || 0, prevScore: prev, deltaPct: prev > 0 ? round1((cur / prev - 1) * 100) : null }; })
@@ -381,7 +387,7 @@ function buildReport(opt) {
     const perPerson = {}; rows.forEach(x => { if (!inT12(x)) return; x.credits.forEach(c => perPerson[c] = (perPerson[c] || 0) + 1); });
     const teamCV = {}, teamStat = {};
     teams.forEach(t => { const vals = [];
-      Object.keys(R.map).forEach(name => { const info = R.map[name]; if (info.team !== t || LOAD_CV_EXCLUDE_GRADES.includes(info.grade) || LOAD_CV_EXCLUDE_NAMES.includes(name)) return; if (perPerson[name] != null) vals.push(perPerson[name]); });
+      Object.keys(R.map).forEach(name => { const info = R.map[name]; if (info.team !== t || LOAD_CV_EXCLUDE_GRADES.includes(info.grade) || LOAD_CV_EXCLUDE_NAMES.includes(name) || gone(name)) return; if (perPerson[name] != null) vals.push(perPerson[name]); });
       if (vals.length > 1) { teamCV[t] = round0(stdev(vals) / avgOf(vals) * 100); teamStat[t] = { avg: Math.round(avgOf(vals)), min: Math.min(...vals), max: Math.max(...vals), n: vals.length }; }
       else { teamCV[t] = null; teamStat[t] = null; } });
     health = { activeCount, pmCoverage: activeCount ? round1(pmCovered / activeCount * 100) : null,

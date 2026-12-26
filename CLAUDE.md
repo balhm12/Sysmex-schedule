@@ -118,6 +118,11 @@
 - 설치일정: 휴대폰(≤600px)에서는 달력 아래 「N월 일정」 목록이 보인다(PC에서는 숨김). 장비 모델명은 `.mdl`(고정폭)로 표시한다.
 - 화면을 바꿀 때는 기존 모양을 크게 바꾸지 않는다. 시안(캡처)을 먼저 보여 주고 승인 뒤에 머지한다.
 
+## 인사 변동 (입사·퇴사·팀 이동)
+- 팀·직급의 원본은 `fsg-kpi.html` 의 `ROSTER`(성명·팀·직급)·`GRADE_HIST`(진급)·`NEWBIE`(신입)·`OFFICE`(CENTRAL·SOUTH 사무소)다(스킬 `fsg-kpi-dashboard` 「인사 변동」). 보고서 엔진(`fsg-report/report-data.js`)과 PC 올리기(`fsg-report/push-dashboard.js`)가 이 상수를 정규식으로 읽으므로 표기(`const ROSTER = [`·`const OFFICE = {`·`const GRADE_HIST=[`·`const NEWBIE=[`·`const LEFT={`)를 바꾸지 않는다. 같은 사람은 근무일정 `TEAMS.*.members`(코드 기본값 — 실제 명단은 DB `teamRoster`, 화면 「팀원 관리」에서 고침)·`bulk_grade_tool.html`·`bulk_nickname_tool.html`·설치 일정 `CLIENT_DIRECTORY_BASE`(담당자)에도 있다. 만족도 `apps-script/survey_analysis.gs` 와 `TZ_FIX`(과거 CRM 시각 보정 대상)는 고치지 않는다.
+- **퇴사 = 「퇴사일 기준」(2026-12, 사용자 결정)**: `ROSTER`·`OFFICE` 에서 **지우지 않고** `const LEFT={'성명':'YYYY-MM-DD'};`(마지막 근무일, 한 줄)에 넣는다. 집계 기간의 **시작일이 마지막 근무일 다음 날 이후**이면 그 사람을 인원·1인당 분모·직급 중앙값·사람 목록에서 뺀다(퇴사 전·퇴사일이 든 기간은 그대로 포함). 부서원 계산은 `buildProdData` 의 `opt.left`(칸마다 — 선택 기간·비교 기간 각각의 시작일로 판정, 팀 합계·거래처→팀 배정·재방문율·FTFR 은 명단 전체 그대로 → 대시보드·월간보고 엔진 `kpi-core.js` 같은 값), 그 밖의 인원은 `rosterFor(기간 월 목록)`(Workload 사무소·학술·인사 연장근무·이동거리 인원), 「현재」 기준(팀 구성 카드·FSG 인원·관리표 담당 지정 여부)은 `rosterNow()`(오늘). 엔진은 `report-core.js` `rosterInfo(roster, gone)`(팀별 실적 인원·1인당, 부하 편차)와 `peopleKpi` 에 같은 규칙. 직원용 사본(`staffBundle`)은 퇴사자 번호에 마지막 근무일을 붙여(`ros.left`) 그 뒤 기록을 주지 않는다 — 관리자가 CRM 을 다시 올려야 사본에 반영. 명단에서 바로 지우면 비교 기간 합계·지난 달 실적·거래처 팀 배정이 바뀌니 쓰지 않는다. 확인: `tests/test_left.js`(가명).
+- 변경 이력: 2026-12-26 CENTRAL 1명 퇴사(2026-12-24) — 퇴사일 기준 처리.
+
 ## 근무일정 특이사항 — 그룹장 코멘트 (2026-12-22, 사용자 요청 「일정의 특이사항에 그룹장이 코멘트 달 수 있게」)
 - 저장: `work-schedule/notes/{팀}/{id}/cm/{코멘트id}` = `{n 이름, t 내용(≤1000), at 시각, r 'group'|'div'|'admin'}` — 코멘트 하나당 한 건 PUT/DELETE, 특이사항 본문은 다시 올리지 않는다. 특이사항을 **수정해 다시 올릴 때 `cm` 을 같이 넣는다**(빠뜨리면 코멘트가 지워짐 — `openNotePanel` 저장 코드).
 - **관리자도(2026-12-22 사용자 요청 「관리자도 함께 보이게」)**: 포털이 승인된 관리자 기기에도 `fstalk-role` = `{r:'admin',n}` 을 남겨 「관리자 코멘트 달기」가 보인다(라벨 `GL_ROLE_LABEL.admin`, 규칙 r 에 'admin' 추가). 그룹장·부문장이면서 관리자면 그룹장·부문장으로 표시.

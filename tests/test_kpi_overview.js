@@ -126,7 +126,7 @@ assert(/function mPred\(months\)/.test(html) && /전월 동기간\(/.test(html) 
 
 /* 2026-11-16 사용자 결정 「장비 기준으로 통일」: Overview 운영 장비 = 담당기관 관리표 장비(Organization·Instrument 담당 장비와 같은 값), 미지정은 명단 밖 담당자 */
 { const a=html.indexOf('const EQB_FLD='), b=html.indexOf('function eqOutside(');
-  const env=`const ROSTER=[['테스트1','FS WEST'],['테스트2','FS EAST']]; const wlTeam=n=>({'테스트1':'FS WEST','테스트2':'FS EAST'})[n]||null; const EQ_FIELD={'XN':'CBC','UF':'유린','CN':'응고','HISCL':'면역'}; let EQD=null;`;
+  const env=`const ROSTER=[['테스트1','FS WEST'],['테스트2','FS EAST']]; const rosterNow=()=>ROSTER; const wlTeam=n=>({'테스트1':'FS WEST','테스트2':'FS EAST'})[n]||null; const EQ_FIELD={'XN':'CBC','UF':'유린','CN':'응고','HISCL':'면역'}; let EQD=null;`;
   const api=new Function(env+html.slice(a,b)+';return {eqBase,set EQD(v){EQD=v;}};')();
   api.EQD={made:'2026-11-04',rows:[['테스트1','가 병원','서울',10,0,0,0,6,2,1,1,{XN:6,UF:2,CN:1,HISCL:1}],['테스트2','나 병원','경기',5,0,0,0,5,0,0,0,{XN:5}],['','다 의원','부산',3,0,0,0,3,0,0,0,{XN:3}],['대리점','라 센터','대구',2,0,0,0,0,2,0,0]]};
   const B=api.eqBase();

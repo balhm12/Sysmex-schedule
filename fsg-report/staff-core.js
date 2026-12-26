@@ -18,7 +18,7 @@ function staffCutOf(act, at){
   const k=new Date(Date.now()+9*3600000); return {t:Date.UTC(k.getUTCFullYear(),k.getUTCMonth(),k.getUTCDate()+1), d:k.toISOString().slice(0,10)};
 }
 /* 단위(팀·사무소)별 월 점수 합 — 원본으로 buildProdData 를 달마다 돌려(한 번에 두 달) 사람 점수를 단위로 더한다. 결과에 사람은 없다.
-   o = {raw(추출일까지 자른 행), roster[[이름,단위,직급]](PROD_ROSTER 모양), units, groups, exclAvg[이름], gradeHist, weights, buildProdData, rev, pause} → {months, u:{단위:{c:[비교 인원 합], a:[전체 합]}}, rev} */
+   o = {raw(추출일까지 자른 행), roster[[이름,단위,직급]](PROD_ROSTER 모양), units, groups, exclAvg[이름], gradeHist, left{이름:마지막 근무일}, weights, buildProdData, rev, pause} → {months, u:{단위:{c:[비교 인원 합], a:[전체 합]}}, rev} */
 async function staffScore(o){
   const mk=t=>{ const d=new Date(t); return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0'); };
   const months=[...new Set(o.raw.filter(r=>r.t!=null).map(r=>mk(r.t)))].sort(), ex=new Set(o.exclAvg||[]), unit={}, r2=x=>Math.round(x*100)/100;
@@ -26,28 +26,30 @@ async function staffScore(o){
   const out={months,u:{},rev:o.rev||''}; o.units.forEach(u=>{ out.u[u]={c:months.map(()=>0),a:months.map(()=>0)}; });
   const gradeNow={}; o.roster.forEach(r=>{ gradeNow[r[0]]=r[2]; });
   for(let i=0;i<months.length;i+=2){
-    const P=o.buildProdData(o.raw,o.roster,{teams:o.units,teamGroups:o.groups||{},gradeNow,exclAvg:o.exclAvg||[],gradeHist:o.gradeHist||[],weights:o.weights,sel:[months[i]],cmp:i+1<months.length?[months[i+1]]:[],trend:[],labels:{}});
+    const P=o.buildProdData(o.raw,o.roster,{teams:o.units,teamGroups:o.groups||{},gradeNow,exclAvg:o.exclAvg||[],gradeHist:o.gradeHist||[],left:o.left||{},weights:o.weights,sel:[months[i]],cmp:i+1<months.length?[months[i+1]]:[],trend:[],labels:{}});
     Object.keys(P.person).forEach(n=>{ const e=out.u[unit[n]]; if(!e) return; [[i,'이번 년도'],[i+1,'직전 년도']].forEach(([k,pr])=>{ if(k>=months.length) return; const v=(P.person[n].score||{})[pr]||0; e.a[k]+=v; if(!ex.has(n)) e.c[k]+=v; }); });
     if(o.pause) await o.pause();
   }
   Object.keys(out.u).forEach(u=>{ out.u[u].c=out.u[u].c.map(r2); out.u[u].a=out.u[u].a.map(r2); });
   return out;
 }
-/* o = {raw(시각 보정까지 끝난 행), roster[[이름,팀,직급]], office{이름:사무소}, newbie[이름], encodeAct, rnd(n)→난수 바이트, ser, eq{rows,src,made}, inst{map,at}, acad, score(staffScore 결과), src{act,ser,eq}, tzN, made} */
+/* o = {raw(시각 보정까지 끝난 행), roster[[이름,팀,직급]], office{이름:사무소}, newbie[이름], left{이름:마지막 근무일}, encodeAct, rnd(n)→난수 바이트, ser, eq{rows,src,made}, inst{map,at}, acad, score(staffScore 결과), src{act,ser,eq}, tzN, made} */
 function staffBundle(o){
   const AL='abcdefghijkmnpqrstuvwxyz23456789', OUT='~other';
   const ri=n=>{ const b=o.rnd(4); return (((b[0]<<24)|(b[1]<<16)|(b[2]<<8)|b[3])>>>0)%n; };
   const used=new Set(), newId=()=>{ for(;;){ const b=o.rnd(6); let v='~'; for(let i=0;i<6;i++) v+=AL[b[i]&31]; if(!used.has(v)){ used.add(v); return v; } } };
   const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=ri(i+1), t=a[i]; a[i]=a[j]; a[j]=t; } return a; };
-  const off=o.office||{}, nb=new Set(o.newbie||[]), real={}, groups={}, cls={};
-  const ros={roster:[],office:{},newbie:[],gradeHist:[]};
+  const off=o.office||{}, nb=new Set(o.newbie||[]), lf=o.left||{}, real={}, groups={}, cls={}, leftDay={};
+  const ros={roster:[],office:{},newbie:[],gradeHist:[],left:{}};
   o.roster.forEach(r=>{ const k=(off[r[0]]?r[1]+' '+off[r[0]]:r[1])+'|'+(r[2]==='팀장'?'L':nb.has(r[0])?'N':'C'); real[r[0]]=k; (groups[k]=groups[k]||[]).push(r); });
   Object.keys(groups).forEach(k=>{ const g=groups[k], grades=shuffle(g.map(r=>r[2]));
-    cls[k]=g.map((r,i)=>{ const id=newId(); ros.roster.push([id,r[1],grades[i]]); if(off[r[0]]) ros.office[id]=off[r[0]]; if(k.slice(-1)==='N') ros.newbie.push(id); return id; }); });
+    cls[k]=g.map((r,i)=>{ const id=newId(); ros.roster.push([id,r[1],grades[i]]); if(off[r[0]]) ros.office[id]=off[r[0]]; if(k.slice(-1)==='N') ros.newbie.push(id);
+      /* 퇴사자: 번호 하나에 마지막 근무일을 붙이고, 그날 뒤의 기록은 그 번호에 주지 않는다(같은 묶음의 인원 수가 기간마다 맞게) */
+      const ld=/^(\d{4})-(\d\d)-(\d\d)$/.exec(lf[r[0]]||''); if(ld){ ros.left[id]=ld[0]; leftDay[id]=Date.UTC(+ld[1],+ld[2]-1,+ld[3])/86400000; } return id; }); });
   shuffle(ros.roster);
   /* 같은 거래처·같은 날·같은 묶음 안에서는 같은 사람 = 같은 번호(공동 방문 인원 수를 지킴), 그 밖에는 매번 새로 고른다 */
   const memo=new Map();
-  const pick=(name,acct,day)=>{ const k=real[name]; if(!k) return null; const gk=k+'|'+acct+'|'+day; let m=memo.get(gk); if(!m) memo.set(gk,m={by:{},free:shuffle(cls[k].slice())});
+  const pick=(name,acct,day)=>{ const k=real[name]; if(!k) return null; const gk=k+'|'+acct+'|'+day; let m=memo.get(gk); if(!m) memo.set(gk,m={by:{},free:shuffle(cls[k].filter(id=>!(leftDay[id]!=null&&day!==''&&day>leftDay[id])))});
     return m.by[name]||(m.by[name]=m.free.pop()); };
   const names=new Set(o.roster.map(r=>r[0])), parts=v=>String(v||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean);
   const recs=o.raw.map(r=>{ const day=r.t==null?'':Math.floor(r.t/86400000), acct=r.acct||'', own=String(r.own||'').trim(), at=parts(r.att);
