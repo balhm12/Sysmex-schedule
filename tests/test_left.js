@@ -181,6 +181,39 @@ const PR = '이번 년도', PV = '직전 년도';
   ok(badG === 0, '직원용 명단: 퇴사 뒤 팀 직급 구성이 원본과 같음(30회 중 다른 결과 ' + badG + '회)');
 }
 
+/* ⑧ 퇴사 표기(칩·설명 문구) — 선택 기간 안에 마지막 근무일이 있거나 선택·비교 기간 인원이 달라질 때만, 이름 없이 */
+{
+  const a8 = html.indexOf('const kstDay='), b8 = html.indexOf('function leftChipHtml(');
+  const code = html.slice(a8, html.indexOf('\n', b8));
+  const R8 = [['테스트가', 'FS CENTRAL', 'T3'], ['테스트나', 'FS CENTRAL', 'T1'], ['테스트다', 'FS CENTRAL', 'T1'], ['테스트라', 'FS WEST', 'T2'], ['테스트마', 'FS WEST', 'T1']];
+  const O8 = { '테스트가': '광주', '테스트나': '광주', '테스트다': '대전' };
+  const shiftMonth = (mk, n) => { let [y, m] = mk.split('-').map(Number); m += n; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return y + '-' + String(m).padStart(2, '0'); };
+  const mkApi = left => new Function('ROSTER', 'LEFT', 'OFFICE', 'TEAMS', 'PROD_UNITS', 'shiftMonth', code + '\nreturn {leftNote,leftNotes,leftChipHtml};')(R8, left, O8, ['FS WEST', 'FS EAST', 'FS CENTRAL', 'FS SOUTH'], ['FS WEST', 'FS EAST', 'FS CENTRAL 대전', 'FS CENTRAL 광주', 'FS SOUTH 부산', 'FS SOUTH 대구'], shiftMonth);
+  const A = mkApi({ '테스트나': '2026-12-24' });
+  const fy = y => { const o = []; for (let i = 0; i < 12; i++) o.push(shiftMonth(y + '-04', i)); return o; };
+  ok(Object.keys(A.leftNotes(['2026-11'], ['2026-10'])).length === 0 && Object.keys(A.leftNotes(['2026-10', '2026-11'], ['2026-08', '2026-09'])).length === 0, '퇴사 영향 없는 기간(10~11월): 표기 없음');
+  ok(Object.keys(A.leftNotes(['2027-02'], ['2027-01'])).length === 0, '퇴사 뒤 두 기간 모두 제외(2월 vs 1월): 표기 없음');
+  const dec = A.leftNotes(['2026-12'], ['2026-11']);
+  ok(Object.keys(dec).sort().join() === 'FS CENTRAL,FS CENTRAL 광주,FSG' && dec.FSG.n === 1 && !dec.FSG.chg, '퇴사일이 든 달: FSG·CENTRAL·광주에만, 인원 변화 없음');
+  ok(dec['FS CENTRAL 광주'].text === '12/24 퇴사 1명 — 2027-01부터 인원·1인당 값에서 제외. 퇴사 전 실적은 그대로 포함', '문구(날짜는 LEFT 에서): ' + dec['FS CENTRAL 광주'].text);
+  const jan = A.leftNotes(['2027-01'], ['2026-12']);
+  ok(jan['FS CENTRAL 광주'] && jan['FS CENTRAL 광주'].chg && /비교 기간과 인원이 달라/.test(jan.FSG.text) && !jan['FS CENTRAL 대전'] && !jan['FS WEST'], '퇴사 다음 달(비교 12월): 인원 변화 표기, 다른 사무소·팀은 없음');
+  ok(/^2026\/12\/24 퇴사 1명/.test(jan.FSG.text), '선택 기간과 연도가 다르면 연도까지');
+  ok(A.leftNote('FS CENTRAL', ['2027-01', '2027-02', '2027-03'], ['2026-10', '2026-11', '2026-12']).chg && A.leftNote('FSG', fy(2026), fy(2025)) && !A.leftNote('FSG', fy(2026), fy(2025)).chg, '분기(인원 변화)·회계연도(기간 안 퇴사) 판정');
+  ok(A.leftNote('FS CENTRAL', ['2027-01'], []) === null && A.leftNote('FS CENTRAL', ['2026-12'], []).n === 1, '비교 기간 없음: 기간 안 퇴사만');
+  /* 여러 명·여러 날짜 */
+  const B = mkApi({ '테스트나': '2026-12-24', '테스트가': '2026-12-31', '테스트마': '2027-01-15' });
+  const bj = B.leftNotes(['2027-01'], ['2026-12']);
+  ok(bj['FS CENTRAL 광주'].n === 2 && /12\/24 퇴사 1명\(2027-01부터 제외\), 2026\/12\/31 퇴사 1명|12\/24 퇴사 1명/.test(bj['FS CENTRAL 광주'].text) && bj['FS WEST'].n === 1 && bj.FSG.n === 3, '여러 명: 단위별 인원 수(광주 2·WEST 1·FSG 3)');
+  ok(Object.values(bj).every(v => !/테스트/.test(v.text)), '문구에 이름 없음');
+  const chip = A.leftChipHtml(jan.FSG);
+  ok(/class="lftchip"/.test(chip) && />퇴사 1<\/span>$/.test(chip) && !/테스트/.test(chip) && A.leftChipHtml(null) === '', '칩: 「퇴사 N」, 이름 없음, 해당 없으면 빈 문자열');
+  ok(Object.keys(mkApi({}).leftNotes(['2027-01'], ['2026-12'])).length === 0, '퇴사자 없으면 표기 없음');
+  /* 붙인 곳 */
+  ok(/left_note:leftNotes\(S\.sel,S\.cmp\)/.test(html), '부서원 계산 결과에 표기 정보(선택·비교 기간 기준)');
+  ok((html.match(/leftChipHtml\(\(PROD\.left_note\|\|\{\}\)/g) || []).length >= 4 && /leftChipHtml\(LN\[t\]\)/.test(html) && /leftChipHtml\(LNW\[u\]\)/.test(html) && /leftChipHtml\(\(P\.left_note\|\|\{\}\)\.FSG\)/.test(html), 'Organization 표·보고서 2쪽·팀 구성 카드·Workload 사무소 표·전기 대비 증감 표에 칩');
+}
+
 /* ⑤ 상수 표기 — 보고서 엔진·PC 올리기가 정규식으로 읽는다 */
 {
   ok(/^const LEFT=\{[^}\n]*\};$/m.test(html), 'fsg-kpi.html: const LEFT={…}; 한 줄');
