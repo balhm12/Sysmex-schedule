@@ -76,10 +76,10 @@ const nowStr = () => { const d = new Date(Date.now() + 9 * 3600000); return d.to
 function dashRoster() {
   const src = fs.readFileSync(path.join(__dirname, '..', 'fsg-kpi.html'), 'utf8'), grab = re => { const m = src.match(re); return m ? m[1] : null; };
   const ro = grab(/const ROSTER = (\[[\s\S]*?\]\]);/), office = grab(/const OFFICE = (\{[\s\S]*?\});/), nb = grab(/const NEWBIE=(\[[^\]]*\]);/);
-  const units = grab(/const PROD_UNITS = (\[[^\]]*\]);/), groups = grab(/const PROD_GROUPS = (\{[^;]*\});/), gh = grab(/const GRADE_HIST=(\[[\s\S]*?\]\]);/);
+  const units = grab(/const PROD_UNITS = (\[[^\]]*\]);/), groups = grab(/const PROD_GROUPS = (\{[^;]*\});/), gh = grab(/const GRADE_HIST=(\[[\s\S]*?\]\]);/), lf = grab(/^const LEFT=(\{[^}\n]*\});/m);
   if (!ro) throw new Error('fsg-kpi.html 에서 ROSTER 상수를 찾지 못했습니다');
   return { roster: JSON.parse(ro), office: office ? eval('(' + office + ')') : {}, newbie: nb ? eval(nb) : [],
-    units: units ? eval(units) : null, groups: groups ? eval('(' + groups + ')') : {}, gradeHist: gh ? eval('(' + gh + ')') : [] };
+    units: units ? eval(units) : null, groups: groups ? eval('(' + groups + ')') : {}, gradeHist: gh ? eval('(' + gh + ')') : [], left: lf ? eval('(' + lf + ')') : {} };
 }
 /* 올린 포맷(encodeAct)을 다시 행으로 — 대시보드 decodeEmbed 와 같은 값(S/N 정리 snOf 는 대시보드가 읽을 때 한다) */
 function rowsOfAct(E) {
@@ -95,9 +95,9 @@ async function buildStaff(o) {
   let score = null;
   if (o.units) try { const cut = SC.staffCutOf(o.actPayload.src || '', o.made).t, off = o.office || {};
     score = await SC.staffScore({ raw: raw.filter(r => r.t == null || r.t < cut), roster: o.roster.map(r => [r[0], off[r[0]] ? r[1] + ' ' + off[r[0]] : r[1], r[2]]), units: o.units, groups: o.groups || {},
-      exclAvg: o.roster.filter(r => r[2] === '팀장' || (o.newbie || []).includes(r[0])).map(r => r[0]), gradeHist: o.gradeHist || [], weights: weightList(o.weights), buildProdData: require('./kpi-core').buildProdData, rev: (o.weights && o.weights.rev) || '' });
+      exclAvg: o.roster.filter(r => r[2] === '팀장' || (o.newbie || []).includes(r[0])).map(r => r[0]), gradeHist: o.gradeHist || [], left: o.left || {}, weights: weightList(o.weights), buildProdData: require('./kpi-core').buildProdData, rev: (o.weights && o.weights.rev) || '' });
   } catch (e) { console.warn('  (가중 업무량 합계는 직원용 자료에 넣지 못함: ' + e.message + ')'); }
-  const B = SC.staffBundle({ raw, roster: o.roster, office: o.office, newbie: o.newbie, encodeAct, rnd: o.rnd || rnd, ser: o.serPayload || null, eq: o.eq || null, inst: o.inst || null, acad: o.acad || null, score,
+  const B = SC.staffBundle({ raw, roster: o.roster, office: o.office, newbie: o.newbie, left: o.left || {}, encodeAct, rnd: o.rnd || rnd, ser: o.serPayload || null, eq: o.eq || null, inst: o.inst || null, acad: o.acad || null, score,
     src: { act: o.actPayload.src || '', ser: o.serSrc || '' }, tzN: raw.tzFixed || 0, made: o.made });
   const sc = await SC.staffCodeOf(o.code, subtle);
   return { bundle: B, data: await seal(B, sc), meta: { v: 1, updatedAt: o.made, actRows: o.actPayload.n, check: await seal('FSG-KPI', sc) } };

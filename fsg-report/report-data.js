@@ -47,11 +47,11 @@ function loadRosterFromDashboard() {
   if (!m) throw new Error('fsg-kpi.html 에서 ROSTER 상수를 찾지 못했습니다');
   return JSON.parse(m[1]);
 }
-/* 대시보드 부서원 KPI 탭과 같은 점수를 내기 위한 상수(거점·진급 이력·신입) — fsg-kpi.html 에서 그대로 읽는다 */
+/* 대시보드 부서원 KPI 탭과 같은 점수를 내기 위한 상수(거점·진급 이력·신입·퇴사자) — fsg-kpi.html 에서 그대로 읽는다 */
 function loadProdConsts() {
   const src = fs.readFileSync(path.join(__dirname, '..', 'fsg-kpi.html'), 'utf8'), grab = re => { const m = src.match(re); return m ? m[1] : null; };
-  const office = grab(/const OFFICE = (\{[\s\S]*?\});/), gh = grab(/const GRADE_HIST=(\[[\s\S]*?\]\]);/), nb = grab(/const NEWBIE=(\[[^\]]*\]);/);
-  return { office: office ? eval('(' + office + ')') : {}, gradeHist: gh ? eval('(' + gh + ')') : [], newbie: nb ? eval(nb) : [] };
+  const office = grab(/const OFFICE = (\{[\s\S]*?\});/), gh = grab(/const GRADE_HIST=(\[[\s\S]*?\]\]);/), nb = grab(/const NEWBIE=(\[[^\]]*\]);/), lf = grab(/^const LEFT=(\{[^}\n]*\});/m);
+  return { office: office ? eval('(' + office + ')') : {}, gradeHist: gh ? eval('(' + gh + ')') : [], newbie: nb ? eval(nb) : [], left: lf ? eval('(' + lf + ')') : {} };
 }
 /* 가중치 설정 → [{from,score,grade}] (시작월 순). 대시보드가 저장한 모양과 배열 모양을 모두 받는다 */
 function parseWeights(w) {
@@ -112,14 +112,15 @@ async function main() {
   if (!prod) { /* --roster 로 명단을 따로 준 경우 부서원 KPI 를 계산하지 않으므로 담당 장비도 생략 */ }
   else if (!eqPath) warnings.push('관리표 없음 — 담당 장비 생략(폴더에 「…담당기관관리표…정리본.xlsx」가 없음)');
   else { try { equip = EQC.parseEq(fs.readFileSync(eqPath), path.basename(eqPath)); } catch (e) { warnings.push('관리표를 읽지 못함 — 담당 장비 생략: ' + e.message); } }
-  const rep = buildReport({ raw: act.rows, roster, period, cut, serial, calendar, prod, equip });
+  const left = (prod || loadProdConsts()).left;   /* 퇴사자(마지막 근무일) — 보고 기간 시작 전에 퇴사한 사람은 인원·1인당 분모에서 뺀다 */
+  const rep = buildReport({ raw: act.rows, roster, period, cut, serial, calendar, prod, equip, left });
   rep.meta.warnings = (rep.meta.warnings || []).concat(warnings, equip ? ['담당 장비는 현재 관리표 기준(' + equip.src + ') — 과거 기간과 시점이 다름'] : []);
   rep.meta.inputs = { equip: !!equip };
   if (prod) rep.meta.weights = { source: wset.source, from: wset.list.map(x => x.from) };
   /* 덱 10장 「8월 대비」 등 전월 비교용: 같은 입력으로 전월(한 달) 기준을 한 번 더 계산해 필요한 부분만 붙인다 */
   if (period.months.length === 1) {
     const pm = require('./lib/period').prevMonth(period), pp = parsePeriod(pm.y + '-' + String(pm.m).padStart(2, '0'));
-    const pr = buildReport({ raw: act.rows, roster, period: pp, cut, serial, calendar: null });
+    const pr = buildReport({ raw: act.rows, roster, period: pp, cut, serial, calendar: null, left });
     rep.prev = { label: pr.meta.period.label, kpi: pr.kpi, health: pr.health, fleet: pr.fleet, team: pr.team.rows.map(r => ({ team: r.team, pm: r.pm, as_: r.as_, sum: r.sum })) };
   }
   rep.meta.files = { activity: (act.used || [path.basename(actPath)]).join(' + '), serial: serPath ? path.basename(serPath) : '',
@@ -159,4 +160,4 @@ async function main() {
   console.log(`출력: ${out}`);
 }
 if (require.main === module) { main().catch(e => { console.error('오류:', e.message); process.exit(1); }); }
-module.exports = { loadRosterCsv, loadRosterFromDashboard, parseWeights };
+module.exports = { loadRosterCsv, loadRosterFromDashboard, loadProdConsts, parseWeights };

@@ -1622,6 +1622,18 @@ function buildProdData(RAW, ROSTER, opt){
   /* 인원 */
   var memberTeam = {}, teamMembers = {}; TEAMS.forEach(function(t){ teamMembers[t] = []; });
   ROSTER.forEach(function(r){ var n=r[0], t=r[1]; if (EXCLUDED.has(n) || !teamMembers[t] || memberTeam[n]) return; memberTeam[n]=t; teamMembers[t].push(n); });
+  /* 퇴사자(2026-12, opt.left = {성명: 'YYYY-MM-DD' 마지막 근무일}) — 칸(선택·비교 기간)의 시작일이 마지막 근무일 다음 날 이후면
+     그 칸의 인원·1인당 분모·직급 중앙값에서 뺀다. 활동 합계와 거래처→팀 배정은 그대로(퇴사 전 활동은 그 기간 실적이라 명단에서 지우지 않는다).
+     선택 기간에 없는 사람은 사람 목록(person·team.members·ot.person)에서도 뺀다. opt.left 가 없으면 예전과 같은 결과 */
+  var LEFT = opt.left || {};
+  function slotStart(pr){
+    if (pr === '전체 누적') return null;
+    if (!SEL) return (pr === '이번 년도' ? CUR_FY : PREV_FY) + '-04-01';
+    var ms = ((pr === '이번 년도' ? opt.sel : opt.cmp) || []).slice().sort();
+    return ms.length ? ms[0] + '-01' : null;
+  }
+  function activeIn(n, pr){ var d = LEFT[n]; if (!d) return true; var s0 = slotStart(pr); return s0 == null || s0 <= d; }
+  function activeSel(list){ return list.filter(function(n){ return activeIn(n, '이번 년도'); }); }
 
   function purposeOf(r){
     if (r.purp) return r.purp;
@@ -1721,7 +1733,7 @@ function buildProdData(RAW, ROSTER, opt){
   Object.keys(memberTeam).forEach(function(n){ person[n] = personEntry(n, memberTeam[n]); });
 
   function teamEntry(members){
-    var o = {group_case:{}, mttr:{}, case:{}, month:{}, total_case:{}, score:{}, score_group:{}, score_avg:{}};
+    var o = {group_case:{}, mttr:{}, case:{}, month:{}, total_case:{}, score:{}, score_group:{}, score_avg:{}, n_p:{}};
     PERIODS.forEach(function(pr){
       var gc={}, ms={}, cs={}, mo={}, tot=0, sc=0, sg={};
       GROUPS.forEach(function(g){ gc[g]=0; ms[g]=[0,0]; sg[g]=0; }); BUCKETS.forEach(function(b){ cs[b]=0; });
@@ -1733,19 +1745,21 @@ function buildProdData(RAW, ROSTER, opt){
       o.group_case[pr] = gc; o.case[pr] = cs; o.month[pr] = mo; o.total_case[pr] = tot;
       o.mttr[pr] = {}; GROUPS.forEach(function(g){ if (ms[g][1]) o.mttr[pr][g] = {avg: r2(ms[g][0]/ms[g][1]), n: ms[g][1]}; sg[g] = r2(sg[g]); });
       o.score[pr] = r2(sc); o.score_group[pr] = sg;
-      o.score_avg[pr] = members.length ? r2(o.score[pr]/members.length) : 0;
+      var nAct = members.filter(function(m){ return activeIn(m, pr); }).length;   /* 분모 = 그 칸에 있던 인원(퇴사자 제외) */
+      o.score_avg[pr] = nAct ? r2(o.score[pr]/nAct) : 0; o.n_p[pr] = nAct;   /* n_p = 칸마다 1인당 분모(가중 평균·직원용 화면이 그 기간 인원으로 쓰게) */
     });
     return o;
   }
   var team = {};
-  TEAMS.forEach(function(t){ team[t] = teamEntry(teamMembers[t]); team[t].members = teamMembers[t]; });
+  var ALLM = {};   /* 합계용 전체 구성원(퇴사자 포함) — team[].members 는 선택 기간 인원 */
+  TEAMS.forEach(function(t){ team[t] = teamEntry(teamMembers[t]); ALLM[t] = teamMembers[t]; team[t].members = activeSel(teamMembers[t]); });
   var company = teamEntry([].concat.apply([], TEAMS.map(function(t){ return teamMembers[t]; })));
   /* 팀 합계(사무소로 나눈 팀: CENTRAL = 대전+광주, SOUTH = 부산+대구) — 화면 순서 VIEW = 팀 합계 다음에 사무소 */
   var GROUPS_T = opt.teamGroups || {}, VIEW = [];
   TEAMS.forEach(function(t){
     Object.keys(GROUPS_T).forEach(function(g){ if (GROUPS_T[g][0] === t){ VIEW.push(g);
       var ms = [].concat.apply([], GROUPS_T[g].map(function(u){ return teamMembers[u] || []; }));
-      team[g] = teamEntry(ms); team[g].members = ms; team[g].units = GROUPS_T[g]; TEAM_SHORT[g] = g.replace(/^FS\s*/,''); } });
+      team[g] = teamEntry(ms); ALLM[g] = ms; team[g].members = activeSel(ms); team[g].units = GROUPS_T[g]; TEAM_SHORT[g] = g.replace(/^FS\s*/,''); } });
     VIEW.push(t);
   });
   /* 화면 비교 단위(2026-10-14): 팀 4개(사무소로 나눈 팀은 합계), 사무소는 팀 안에서 참고로 */
@@ -1760,15 +1774,17 @@ function buildProdData(RAW, ROSTER, opt){
   var IDX = {};
   Object.keys(person).forEach(function(n){ IDX[n] = {}; });
   PERIODS.forEach(function(pr){
-    var byG = {}; Object.keys(person).forEach(function(n){ if (EXA[n]) return; var g = GNOW[n] || person[n].grade || '';
+    var byG = {}; Object.keys(person).forEach(function(n){ if (EXA[n] || !activeIn(n, pr)) return; var g = GNOW[n] || person[n].grade || '';
       (byG[g] = byG[g] || []).push(person[n].score[pr] || 0); });
-    Object.keys(person).forEach(function(n){ if (EXA[n]) { IDX[n][pr] = null; return; }
+    Object.keys(person).forEach(function(n){ if (EXA[n] || !activeIn(n, pr)) { IDX[n][pr] = null; return; }
       var md = median(byG[GNOW[n] || person[n].grade || ''] || []); IDX[n][pr] = md > 0 ? r2((person[n].score[pr] || 0) / md * 100) : null; });
   });
   Object.keys(person).forEach(function(n){ person[n].grade_index = IDX[n]; });
   Object.keys(team).forEach(function(t){ var core = team[t].members.filter(function(n){ return !EXA[n]; });
-    team[t].n_core = core.length; team[t].score_avg_core = {}; team[t].case_avg_core = {}; team[t].index_avg = {};
+    team[t].n_core = core.length; team[t].n_core_p = {}; team[t].score_avg_core = {}; team[t].case_avg_core = {}; team[t].index_avg = {};
     PERIODS.forEach(function(pr){
+      var core = ALLM[t].filter(function(n){ return !EXA[n] && activeIn(n, pr); });   /* 칸마다 그 기간 인원(퇴사자 제외) — opt.left 가 없으면 위 core 와 같음 */
+      team[t].n_core_p[pr] = core.length;
       team[t].score_avg_core[pr] = core.length ? r2(core.reduce(function(a,n){ return a + (person[n].score[pr]||0); }, 0)/core.length) : 0;
       team[t].case_avg_core[pr] = core.length ? r2(core.reduce(function(a,n){ return a + (person[n].total_case[pr]||0); }, 0)/core.length) : 0;
       var iv = core.map(function(n){ return IDX[n][pr]; }).filter(function(v){ return v != null; });
@@ -1933,8 +1949,11 @@ function buildProdData(RAW, ROSTER, opt){
   var OT = {person:{}, team:{}, company:null, holidays:(opt.holidays||[]).length, shift:opt.shiftInfo || null, hr:(HR && HR.h) ? HRM : null};
   Object.keys(memberTeam).forEach(function(n){ OT.person[n] = otSum([n]); });
   TEAMS.forEach(function(t){ OT.team[t] = otSum(teamMembers[t]); });
-  Object.keys(GROUPS_T).forEach(function(g){ OT.team[g] = otSum(team[g].members); });
+  Object.keys(GROUPS_T).forEach(function(g){ OT.team[g] = otSum(ALLM[g]); });
   OT.company = otSum(Object.keys(memberTeam));
+  /* 선택 기간에 없는 퇴사자는 사람 목록에서 뺀다(합계는 위에서 이미 셈) */
+  Object.keys(person).forEach(function(n){ if (!activeIn(n, '이번 년도')){ delete person[n]; delete OT.person[n]; } });
+  if (OT.hr && OT.hr.missing) OT.hr.missing = activeSel(OT.hr.missing);
 
   var today = nowK.toISOString().slice(0,10);
   return {att_credits:ATT_N, teams:TEAMS, team_view:VIEW, team_top:TOP, team_parent:PARENT, team_groups:GROUPS_T, team_short:TEAM_SHORT, groups:GROUPS, group_label:GROUP_LABEL, periods:PERIODS,
@@ -2358,7 +2377,8 @@ function renderOverview(){
   var cmpOk = period === '이번 년도', lab = DATA.cmp_short || '비교 기간', cmpName = lab.replace(/ 대비$/, '');
   var top = VIEW;
   /* FSG 1인당 값 = 팀 값의 인원 가중 평균 — 서비스 화면 「사무소·팀별 1인당 생산성」의 FSG 평균 행과 같은 식(새 계산식 아님) */
-  function wavg(f, p){ var a = 0, b = 0; top.forEach(function(t){ var o = DATA.team[t], n = o.n_core || 0, v = o[f] ? o[f][p] : null; if (v != null && n){ a += v*n; b += n; } }); return b ? a/b : null; }
+  /* 가중치 = 그 기간의 비교 인원(n_core_p) — 선택·비교 기간 사이에 퇴사자가 있으면 기간마다 인원이 다르다 */
+  function wavg(f, p){ var a = 0, b = 0; top.forEach(function(t){ var o = DATA.team[t], n = (o.n_core_p && o.n_core_p[p] != null ? o.n_core_p[p] : o.n_core) || 0, v = o[f] ? o[f][p] : null; if (v != null && n){ a += v*n; b += n; } }); return b ? a/b : null; }
   var nCore = top.reduce(function(a,t){ return a + (DATA.team[t].n_core || 0); }, 0);
   var nAll = top.reduce(function(a,t){ return a + DATA.team[t].members.length; }, 0);
   var cases = company.total_case[period], casesP = company.total_case[CMP];
@@ -3409,6 +3429,16 @@ if (!window.__prodResize){ window.__prodResize = true; var _rt; window.addEventL
 /* ===== 기준 정보 (fsg-monthly-quarterly-report 확정 규칙과 동일) ===== */
 const ROSTER = [["허석", "FS WEST", "팀장"], ["채대석", "FS WEST", "T3"], ["전우상", "FS WEST", "T3"], ["김보석", "FS WEST", "T3"], ["이인구", "FS WEST", "T2"], ["김태윤", "FS WEST", "T2"], ["현준", "FS WEST", "T1"], ["김동찬", "FS WEST", "T1"], ["안성무", "FS WEST", "T1"], ["이경민", "FS WEST", "T1"], ["백원욱", "FS WEST", "T1"], ["심구", "FS WEST", "T1"], ["김병우", "FS EAST", "팀장"], ["유용선", "FS EAST", "T4"], ["이준호", "FS EAST", "T2"], ["손지원", "FS EAST", "T2"], ["김규민", "FS EAST", "T2"], ["김세진", "FS EAST", "T2"], ["서윤걸", "FS EAST", "T2"], ["윤병지", "FS EAST", "T1"], ["박재우", "FS EAST", "T1"], ["서재훈", "FS EAST", "T1"], ["김회창", "FS EAST", "T1"], ["안재혁", "FS EAST", "T1"], ["정근하", "FS CENTRAL", "팀장"], ["이만식", "FS CENTRAL", "T3"], ["문유진", "FS CENTRAL", "T3"], ["이건석", "FS CENTRAL", "T3"], ["김재모", "FS CENTRAL", "T2"], ["한승호", "FS CENTRAL", "T2"], ["유재혁", "FS CENTRAL", "T1"], ["강태은", "FS CENTRAL", "T1"], ["손혜린", "FS CENTRAL", "T1"], ["이건우", "FS CENTRAL", "T1"], ["구정훈", "FS CENTRAL", "T1"], ["성기홍", "FS SOUTH", "팀장"], ["문창수", "FS SOUTH", "T3"], ["박석영", "FS SOUTH", "T4"], ["박동민", "FS SOUTH", "T3"], ["이승직", "FS SOUTH", "T3"], ["이준민", "FS SOUTH", "T2"], ["이도협", "FS SOUTH", "T2"], ["김태현", "FS SOUTH", "T2"], ["윤진성", "FS SOUTH", "T2"], ["조수호", "FS SOUTH", "T1"], ["김성학", "FS SOUTH", "T1"]];              // [성명, 팀, 직급] — FSG 로스터 2026-10-01 기준 (+ 2026-11-16 입사 신입 2명: 안재혁 EAST, 구정훈 CENTRAL)
 const ROSTER_DATE = '2026-10-01';
+/* 퇴사자(2026-12) — 성명 → 마지막 근무일. ROSTER·OFFICE 에서는 지우지 않는다(지난 기간 실적·사무소 집계·거래처 팀 배정 유지).
+   집계 기간의 시작일이 마지막 근무일 다음 날 이후면 인원·1인당 값·사람 목록에서 뺀다 — 부서원 계산은 buildProdData opt.left, 그 밖의 인원은 rosterFor(기간 월 목록).
+   「현재」 기준(팀 구성 카드·담당 장비 지정 여부)은 오늘 기준 rosterNow(). 보고서 엔진(report-data.js)·PC 올리기(push-dashboard.js)가 아래 한 줄을 정규식으로 읽으므로 줄 맨 앞 표기(등호 앞뒤 공백 없음)와 한 줄 모양을 유지 */
+const LEFT={'이건우':'2026-12-24'};
+const kstDay=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+const leftBy=(n,day)=>!!(day&&LEFT[n]&&day>LEFT[n]);   /* day('YYYY-MM-DD')에 이미 퇴사한 사람(마지막 근무일 다음 날부터) */
+const monthsStart=ms=>{ const a=[].concat(ms||[]).filter(Boolean).sort(); return a.length?a[0]+'-01':null; };
+const rosterOn=day=>ROSTER.filter(r=>!leftBy(r[0],day));
+const rosterFor=ms=>rosterOn(monthsStart(ms));   /* 그 기간(월 목록) 인원 — 시작일에 이미 퇴사한 사람 제외 */
+const rosterNow=()=>rosterOn(kstDay());
 const GRADES = ['팀장','T4','T3','T2','T1'];
 const GCOL = {'팀장':'#005BAC','T4':'#3378BD','T3':'#00B8EE','T2':'#66D4F5','T1':'#B3E9F9'};
 const REGION = {'FS WEST':'수도권(서울·경기·인천)·강원을 East와 분담','FS EAST':'수도권·강원 분담. 강원 전역, 서울 광진·노원, 경기 동두천·가평·여주',
@@ -3878,11 +3908,12 @@ function renderOrg(p, team){
   for(const o of D.rows){ if(!ms.has(o.mk)) continue; o.credits.forEach((n,i)=>{const t=o.cteams[i]; (active[t]=active[t]||new Set()).add(n);}); }
   const gbar=list=>{const n=list.length;return `<div class="gbar">${GRADES.map(g=>{const c=list.filter(r=>r[2]===g).length;return c?`<i style="width:${c/n*100}%;background:${GCOL[g]}" title="${g} ${c}명"></i>`:'';}).join('')}</div>
     <div class="glg">${GRADES.map(g=>{const c=list.filter(r=>r[2]===g).length;return c?`<span><b style="background:${GCOL[g]}"></b>${g} ${c}</span>`:'';}).join('')}</div>`;};
-  const cards=TEAMS.map(t=>{const m=ROSTER.filter(r=>r[1]===t); const lead=m.find(r=>r[2]==='팀장'); const act=active[t]?active[t].size:0;
+  const NOW=rosterNow();   /* 팀 구성 카드 = 현재 인원(퇴사자 제외) */
+  const cards=TEAMS.map(t=>{const m=NOW.filter(r=>r[1]===t); const lead=m.find(r=>r[2]==='팀장'); const act=active[t]?active[t].size:0;
     return `<div class="tc${team===t?' sel':''}" role="button" tabindex="0" data-team="${t}" aria-pressed="${team===t}" title="${t} 데이터 보기 · 담당 지역 ${REGION[t]}"><div class="n">${t}</div><div class="hc2">${m.length}<small>명</small></div>${STAFF?'':`<div class="ld">팀장 ${lead?lead[0]:'-'}</div>`}
       ${gbar(m)}${STAFF?'':`<div class="act">활동 인원 <b>${act}명</b></div>`}<div class="rg">${REGION[t]}</div></div>`;});
   const allAct=Object.values(active).reduce((a,s)=>a+s.size,0);
-  cards.push(`<div class="tc${team?'':' sel'}" role="button" tabindex="0" data-team="" aria-pressed="${!team}" title="FSG 전체 데이터 보기"><div class="n">FSG 전체</div><div class="hc2">${ROSTER.length}<small>명</small></div><div class="ld">4개 팀</div>${gbar(ROSTER)}
+  cards.push(`<div class="tc${team?'':' sel'}" role="button" tabindex="0" data-team="" aria-pressed="${!team}" title="FSG 전체 데이터 보기"><div class="n">FSG 전체</div><div class="hc2">${NOW.length}<small>명</small></div><div class="ld">4개 팀</div>${gbar(NOW)}
     ${STAFF?'':`<div class="act">활동 인원 <b>${allAct}명</b></div>`}</div>`);
   $('teams').innerHTML=cards.join('');
   $('orgSub').textContent=`FSG 로스터 ${ROSTER_DATE} 시행 기준 · 카드를 누르면 그 팀만 봅니다`;
@@ -5147,7 +5178,7 @@ function staffCutOf(act, at){
   const k=new Date(Date.now()+9*3600000); return {t:Date.UTC(k.getUTCFullYear(),k.getUTCMonth(),k.getUTCDate()+1), d:k.toISOString().slice(0,10)};
 }
 /* 단위(팀·사무소)별 월 점수 합 — 원본으로 buildProdData 를 달마다 돌려(한 번에 두 달) 사람 점수를 단위로 더한다. 결과에 사람은 없다.
-   o = {raw(추출일까지 자른 행), roster[[이름,단위,직급]](PROD_ROSTER 모양), units, groups, exclAvg[이름], gradeHist, weights, buildProdData, rev, pause} → {months, u:{단위:{c:[비교 인원 합], a:[전체 합]}}, rev} */
+   o = {raw(추출일까지 자른 행), roster[[이름,단위,직급]](PROD_ROSTER 모양), units, groups, exclAvg[이름], gradeHist, left{이름:마지막 근무일}, weights, buildProdData, rev, pause} → {months, u:{단위:{c:[비교 인원 합], a:[전체 합]}}, rev} */
 async function staffScore(o){
   const mk=t=>{ const d=new Date(t); return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0'); };
   const months=[...new Set(o.raw.filter(r=>r.t!=null).map(r=>mk(r.t)))].sort(), ex=new Set(o.exclAvg||[]), unit={}, r2=x=>Math.round(x*100)/100;
@@ -5155,35 +5186,42 @@ async function staffScore(o){
   const out={months,u:{},rev:o.rev||''}; o.units.forEach(u=>{ out.u[u]={c:months.map(()=>0),a:months.map(()=>0)}; });
   const gradeNow={}; o.roster.forEach(r=>{ gradeNow[r[0]]=r[2]; });
   for(let i=0;i<months.length;i+=2){
-    const P=o.buildProdData(o.raw,o.roster,{teams:o.units,teamGroups:o.groups||{},gradeNow,exclAvg:o.exclAvg||[],gradeHist:o.gradeHist||[],weights:o.weights,sel:[months[i]],cmp:i+1<months.length?[months[i+1]]:[],trend:[],labels:{}});
+    const P=o.buildProdData(o.raw,o.roster,{teams:o.units,teamGroups:o.groups||{},gradeNow,exclAvg:o.exclAvg||[],gradeHist:o.gradeHist||[],left:o.left||{},weights:o.weights,sel:[months[i]],cmp:i+1<months.length?[months[i+1]]:[],trend:[],labels:{}});
     Object.keys(P.person).forEach(n=>{ const e=out.u[unit[n]]; if(!e) return; [[i,'이번 년도'],[i+1,'직전 년도']].forEach(([k,pr])=>{ if(k>=months.length) return; const v=(P.person[n].score||{})[pr]||0; e.a[k]+=v; if(!ex.has(n)) e.c[k]+=v; }); });
     if(o.pause) await o.pause();
   }
   Object.keys(out.u).forEach(u=>{ out.u[u].c=out.u[u].c.map(r2); out.u[u].a=out.u[u].a.map(r2); });
   return out;
 }
-/* o = {raw(시각 보정까지 끝난 행), roster[[이름,팀,직급]], office{이름:사무소}, newbie[이름], encodeAct, rnd(n)→난수 바이트, ser, eq{rows,src,made}, inst{map,at}, acad, score(staffScore 결과), src{act,ser,eq}, tzN, made} */
+/* o = {raw(시각 보정까지 끝난 행), roster[[이름,팀,직급]], office{이름:사무소}, newbie[이름], left{이름:마지막 근무일}, encodeAct, rnd(n)→난수 바이트, ser, eq{rows,src,made}, inst{map,at}, acad, score(staffScore 결과), src{act,ser,eq}, tzN, made} */
 function staffBundle(o){
   const AL='abcdefghijkmnpqrstuvwxyz23456789', OUT='~other';
   const ri=n=>{ const b=o.rnd(4); return (((b[0]<<24)|(b[1]<<16)|(b[2]<<8)|b[3])>>>0)%n; };
   const used=new Set(), newId=()=>{ for(;;){ const b=o.rnd(6); let v='~'; for(let i=0;i<6;i++) v+=AL[b[i]&31]; if(!used.has(v)){ used.add(v); return v; } } };
   const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=ri(i+1), t=a[i]; a[i]=a[j]; a[j]=t; } return a; };
-  const off=o.office||{}, nb=new Set(o.newbie||[]), real={}, groups={}, cls={};
-  const ros={roster:[],office:{},newbie:[],gradeHist:[]};
+  const off=o.office||{}, nb=new Set(o.newbie||[]), lf=o.left||{}, real={}, groups={}, cls={}, leftDay={};
+  const ros={roster:[],office:{},newbie:[],gradeHist:[],left:{}};
   o.roster.forEach(r=>{ const k=(off[r[0]]?r[1]+' '+off[r[0]]:r[1])+'|'+(r[2]==='팀장'?'L':nb.has(r[0])?'N':'C'); real[r[0]]=k; (groups[k]=groups[k]||[]).push(r); });
-  Object.keys(groups).forEach(k=>{ const g=groups[k], grades=shuffle(g.map(r=>r[2]));
-    cls[k]=g.map((r,i)=>{ const id=newId(); ros.roster.push([id,r[1],grades[i]]); if(off[r[0]]) ros.office[id]=off[r[0]]; if(k.slice(-1)==='N') ros.newbie.push(id); return id; }); });
+  /* 직급은 같은 묶음 안에서 섞되, 퇴사자는 퇴사자끼리(같은 마지막 근무일)만 — 퇴사 뒤 기간의 팀 직급 구성이 원본과 같게. 퇴사자가 없는 묶음은 예전과 같다 */
+  const lfd=n=>/^\d{4}-\d\d-\d\d$/.test(lf[n]||'')?lf[n]:'', lst=r=>lfd(r[0]);
+  Object.keys(groups).forEach(k=>{ const g=groups[k], parts={}; g.forEach((r,i)=>(parts[lst(r)]=parts[lst(r)]||[]).push(i));
+    const grades=Object.keys(parts).length===1?shuffle(g.map(r=>r[2])):(()=>{ const out=[]; Object.keys(parts).forEach(x=>{ const ix=parts[x], gs=shuffle(ix.map(i=>g[i][2])); ix.forEach((i,j)=>{ out[i]=gs[j]; }); }); return out; })();
+    cls[k]=g.map((r,i)=>{ const id=newId(); ros.roster.push([id,r[1],grades[i]]); if(off[r[0]]) ros.office[id]=off[r[0]]; if(k.slice(-1)==='N') ros.newbie.push(id);
+      /* 퇴사자: 번호 하나에 마지막 근무일을 붙이고, 그날 뒤의 기록은 그 번호에 주지 않는다(같은 묶음의 인원 수가 기간마다 맞게) */
+      const ld=/^(\d{4})-(\d\d)-(\d\d)$/.exec(lf[r[0]]||''); if(ld){ ros.left[id]=ld[0]; leftDay[id]=Date.UTC(+ld[1],+ld[2]-1,+ld[3])/86400000; } return id; }); });
   shuffle(ros.roster);
   /* 같은 거래처·같은 날·같은 묶음 안에서는 같은 사람 = 같은 번호(공동 방문 인원 수를 지킴), 그 밖에는 매번 새로 고른다 */
   const memo=new Map();
-  const pick=(name,acct,day)=>{ const k=real[name]; if(!k) return null; const gk=k+'|'+acct+'|'+day; let m=memo.get(gk); if(!m) memo.set(gk,m={by:{},free:shuffle(cls[k].slice())});
+  const pick=(name,acct,day)=>{ const k=real[name]; if(!k) return null; const gk=k+'|'+acct+'|'+day; let m=memo.get(gk); if(!m) memo.set(gk,m={by:{},free:shuffle(cls[k].filter(id=>!(leftDay[id]!=null&&day!==''&&day>leftDay[id])))});
     return m.by[name]||(m.by[name]=m.free.pop()); };
   const names=new Set(o.roster.map(r=>r[0])), parts=v=>String(v||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean);
   const recs=o.raw.map(r=>{ const day=r.t==null?'':Math.floor(r.t/86400000), acct=r.acct||'', own=String(r.own||'').trim(), at=parts(r.att);
     if(own) names.add(own); at.forEach(n=>names.add(n));
     return {st:r.st,ft:r.ft,own:own?(pick(own,acct,day)||OUT):'',att:at.map(n=>pick(n,acct,day)).filter(Boolean).join(';'),err:r.err,acct:r.acct,sn:r.sn,prod:r.prod,purp:r.purp,subj:r.subj,t:r.t,e:r.e,c:r.c}; });
   let eq=null;
-  if(o.eq&&o.eq.rows){ eq={rows:o.eq.rows.map(r=>{ const c=r.slice(), n=String(r[0]||'').trim(), k=real[n]; if(n) names.add(n); c[0]=!n?'':k?cls[k][ri(cls[k].length)]:OUT; return c; }),src:o.eq.src||'',made:o.eq.made||''}; }
+  /* 관리표 담당자 번호: 같은 묶음 안에서, 원래 담당자와 퇴사 상태(마지막 근무일)가 같은 번호만 — 담당 지정·미지정과 팀 합계가 원본과 같게 */
+  const eqPool=(k,n)=>{ const d=lfd(n); return cls[k].filter(id=>(ros.left[id]||'')===d); };
+  if(o.eq&&o.eq.rows){ eq={rows:o.eq.rows.map(r=>{ const c=r.slice(), n=String(r[0]||'').trim(), k=real[n]; if(n) names.add(n); const pl=k?eqPool(k,n):null; c[0]=!n?'':pl&&pl.length?pl[ri(pl.length)]:OUT; return c; }),src:o.eq.src||'',made:o.eq.made||''}; }
   /* 주제에 적힌 이름 가리기 — 한글 3자 이상은 그대로 찾고, 2자 이하·영문은 앞뒤가 글자가 아닐 때만 */
   const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), nl=[...names].filter(n=>n.length>=2).sort((a,b)=>b.length-a.length);
   const long=nl.filter(n=>n.length>=3&&/^[가-힣]+$/.test(n)), short=nl.filter(n=>!(n.length>=3&&/^[가-힣]+$/.test(n)));
@@ -5199,9 +5237,9 @@ async function staffSync(){
   if(!ADMIN_TOKEN||Date.now()>=ADMIN_EXP) throw new Error('관리자 로그인이 필요합니다(1시간 지나면 다시 로그인).');
   const sc=await staffCodeOf(CODE), at=nowStr();
   let score=null;   /* 팀·사무소별 가중 업무량 합계 — 못 만들면 직원 화면에서 그 열만 빠진다 */
-  try{ const cut=dataCutoff().t; score=await staffScore({raw:RAW.filter(r=>r.t==null||r.t<cut),roster:PROD_ROSTER,units:PROD_UNITS,groups:PROD_GROUPS,exclAvg:ROSTER.filter(r=>r[2]==='팀장'||NEWBIE.includes(r[0])).map(r=>r[0]),gradeHist:GRADE_HIST,weights:WGT_LIST(),buildProdData,rev:WGT_REV,pause:()=>new Promise(r=>setTimeout(r,0))}); }
+  try{ const cut=dataCutoff().t; score=await staffScore({raw:RAW.filter(r=>r.t==null||r.t<cut),roster:PROD_ROSTER,units:PROD_UNITS,groups:PROD_GROUPS,exclAvg:ROSTER.filter(r=>r[2]==='팀장'||NEWBIE.includes(r[0])).map(r=>r[0]),gradeHist:GRADE_HIST,left:LEFT,weights:WGT_LIST(),buildProdData,rev:WGT_REV,pause:()=>new Promise(r=>setTimeout(r,0))}); }
   catch(e){ console.warn('직원용 가중 업무량 합계',e); }
-  const B=staffBundle({raw:RAW,roster:ROSTER,office:OFFICE,newbie:NEWBIE,encodeAct,rnd:n=>crypto.getRandomValues(new Uint8Array(n)),ser:SERIAL?encodeSer(SERIAL):null,eq:EQD,inst:INST,acad:ACAD_FILE,score,
+  const B=staffBundle({raw:RAW,roster:ROSTER,office:OFFICE,newbie:NEWBIE,left:LEFT,encodeAct,rnd:n=>crypto.getRandomValues(new Uint8Array(n)),ser:SERIAL?encodeSer(SERIAL):null,eq:EQD,inst:INST,acad:ACAD_FILE,score,
     src:{act:SRC.act||'',ser:SRC.ser||''},tzN:RAW.tzFixed||0,made:at});
   B.nc=NCI||null;   /* 새 CRM 요약(기간·건수·데이터 기준일) — 이름 없음 */
   await fb('staff/data',{method:'PUT',body:JSON.stringify(await seal(B,sc))},180000);
@@ -5220,6 +5258,7 @@ function applyStaffRoster(R){
   Object.keys(rosterMap).forEach(k=>delete rosterMap[k]); ROSTER.forEach(([n,t,g])=>rosterMap[n]={team:t,grade:g});
   TEAMS.forEach(t=>teamSize[t]=ROSTER.filter(r=>r[1]===t).length);
   GRADE_HIST.length=0; NEWBIE.length=0; (R.newbie||[]).forEach(n=>NEWBIE.push(n));
+  Object.keys(LEFT).forEach(k=>delete LEFT[k]); Object.assign(LEFT,R.left||{});   /* 퇴사자도 사본 번호로(예전 사본엔 없음 → 빈 값) */
   TZ_FIX.names=[]; TZ_FIX.cut={};
 }
 /* 가짜 사람은 건마다 섞여 있어 사람 단위 값은 뜻이 없다 → 조직 표에 쓰이는 점수·지수를 비운다(틀린 숫자가 보이지 않게) */
@@ -5231,10 +5270,12 @@ function staffScrub(P){
   const W=STAFF_SW, ix={}; W.months.forEach((m,i)=>{ ix[m]=i; });
   const sum=(units,key,ms)=>{ let v=0; units.forEach(u=>{ const e=W.u[u]; if(e) ms.forEach(m=>{ if(ix[m]!=null) v+=e[key][ix[m]]||0; }); }); return v; };
   const MS={'이번 년도':P.sel_months||[],'직전 년도':P.cmp_months||[],'전체 누적':W.months}, r2=x=>Math.round(x*100)/100;
-  const fill=(o,units)=>{ if(!o) return; Object.keys(MS).forEach(pr=>{ const a=sum(units,'a',MS[pr]), c=sum(units,'c',MS[pr]), n=(o.members||[]).length;
-    if(o.score) o.score[pr]=r2(a); if(o.score_avg) o.score_avg[pr]=n?r2(a/n):0; if(o.score_avg_core) o.score_avg_core[pr]=o.n_core?r2(c/o.n_core):0; }); };
+  /* 분모 = 그 기간의 인원(n_p)·비교 인원(n_core_p) — 퇴사자가 있으면 기간마다 다르다(없으면 members·n_core 와 같음) */
+  const nOf=(o,pr)=>o.n_p&&o.n_p[pr]!=null?o.n_p[pr]:(o.members||[]).length, ncOf=(o,pr)=>o.n_core_p&&o.n_core_p[pr]!=null?o.n_core_p[pr]:(o.n_core||0);
+  const fill=(o,units)=>{ if(!o) return; Object.keys(MS).forEach(pr=>{ const a=sum(units,'a',MS[pr]), c=sum(units,'c',MS[pr]), n=nOf(o,pr), nc=ncOf(o,pr);
+    if(o.score) o.score[pr]=r2(a); if(o.score_avg) o.score_avg[pr]=n?r2(a/n):0; if(o.score_avg_core) o.score_avg_core[pr]=nc?r2(c/nc):0; }); };
   Object.keys(P.team||{}).forEach(t=>fill(P.team[t],P.team[t].units||[t]));
-  if(P.company){ const all=PROD_UNITS, n=ROSTER.length; Object.keys(MS).forEach(pr=>{ const a=sum(all,'a',MS[pr]); if(P.company.score) P.company.score[pr]=r2(a); if(P.company.score_avg) P.company.score_avg[pr]=n?r2(a/n):0; }); }
+  if(P.company){ const all=PROD_UNITS; Object.keys(MS).forEach(pr=>{ const a=sum(all,'a',MS[pr]), n=P.company.n_p&&P.company.n_p[pr]!=null?P.company.n_p[pr]:ROSTER.length; if(P.company.score) P.company.score[pr]=r2(a); if(P.company.score_avg) P.company.score_avg[pr]=n?r2(a/n):0; }); }
 }
 /* 직원 화면에서 가중 업무량을 보여 줄 수 있는가 — 사본에 합계가 있고, 그 합계를 만든 가중치 설정이 지금 설정과 같을 때만 */
 let STAFF_SW=null;
@@ -5675,7 +5716,7 @@ function prodTitle(){
 }
 
 /* 부서원 계산(buildProdData)을 한 번만 — 서비스 탭 「팀별 1인당 생산성」과 부서원 탭이 같은 결과를 씀 */
-function prodOpts(S, weights){ return {hr:HRDATA, teams:PROD_UNITS, teamGroups:PROD_GROUPS, gradeNow:Object.fromEntries(ROSTER.map(r=>[r[0],r[2]])), exclAvg:ROSTER.filter(r=>r[2]==='팀장'||NEWBIE.includes(r[0])).map(r=>r[0]), otEndHour:PROD_END_H, gradeHist:GRADE_HIST, weights:weights, holidays:KR_HOLIDAYS, shift:SHIFT, shiftInfo:SHIFT_INFO, sel:S.sel, cmp:S.cmp, trend:S.trend,
+function prodOpts(S, weights){ return {hr:HRDATA, teams:PROD_UNITS, teamGroups:PROD_GROUPS, gradeNow:Object.fromEntries(ROSTER.map(r=>[r[0],r[2]])), exclAvg:ROSTER.filter(r=>r[2]==='팀장'||NEWBIE.includes(r[0])).map(r=>r[0]), otEndHour:PROD_END_H, gradeHist:GRADE_HIST, left:LEFT, weights:weights, holidays:KR_HOLIDAYS, shift:SHIFT, shiftInfo:SHIFT_INFO, sel:S.sel, cmp:S.cmp, trend:S.trend,
       labels:{'이번 년도':S.label,'직전 년도':S.cmpLabel,'전체 누적':'전체 기간'}}; }
 function ensureProd(){
   if(!RAW||!D) return false;
@@ -5848,7 +5889,7 @@ function opEquipLine(){ const o=opEquip(), eq=EQD&&EQD.rows?EQD.rows.reduce((a,r
    자산대장 「사용」은 등록 건(시스템 1건, 주변기기 포함)이라 작게 참고로만. 담당자 = 명단(ROSTER)에 있는 이름이면 지정, 아니면 미지정. 새 계산식 없음(관리표 엑셀 계산값을 더하기만) */
 const EQB_FLD=[['CBC','#005BAC'],['유린','#84BAE5'],['응고','#00B9EF'],['면역','#5185C5']];
 function eqBase(){ if(!EQD||!EQD.rows||!EQD.rows.length) return null;
-  const names=new Set(ROSTER.map(r=>r[0])), o={total:0,asg:0,un:0,inst:0,instAsg:0,fld:{},fldTeam:{},fam:{},hasFam:false,unRows:[],made:EQD.made||''};
+  const names=new Set(rosterNow().map(r=>r[0])), o={total:0,asg:0,un:0,inst:0,instAsg:0,fld:{},fldTeam:{},fam:{},hasFam:false,unRows:[],made:EQD.made||''};
   EQB_FLD.forEach(([k])=>{ o.fld[k]=0; o.fldTeam[k]={}; o.fam[k]={}; });
   EQD.rows.forEach(r=>{ const e=+r[3]||0, a=names.has(r[0]); o.total+=e; o.inst++; if(a){ o.asg+=e; o.instAsg++; } else { o.un+=e; if(e) o.unRows.push({n:r[1],sido:r[2]||'',eq:e,p:r[0]||''}); }
     const tm=a?(wlTeam(r[0])||'기타'):'담당 미지정';
@@ -6483,7 +6524,7 @@ function wlAcadUnitHtml(months){
   const ms=new Set(months), z=()=>({n:0,tot:0,cal:0}), T={}, U={}, add=(m,k,o,ac,cl)=>{ const x=m[k]||(m[k]=z()); x.tot++; if(ac){ x.n++; if(cl) x.cal++; } };
   D.rows.forEach(o=>{ if(!ms.has(o.mk)||!o.credits.length) return; const ac=/학술/.test(o.ft), cl=ac&&/calibration|data\s*비교/i.test(o.purp+' '+o.err);
     o.credits.forEach(nm=>{ const t=wlTeam(nm), u=wlUnit(nm); if(t) add(T,t,o,ac,cl); if(u&&u!==t) add(U,u,o,ac,cl); }); });
-  const hc=f=>ROSTER.filter(r=>r[0]!=='김민결'&&f(r[0])).length, fsg=Object.values(T).reduce((a,x)=>({n:a.n+x.n,tot:a.tot+x.tot,cal:a.cal+x.cal}),z());
+  const RM=rosterFor(months), hc=f=>RM.filter(r=>r[0]!=='김민결'&&f(r[0])).length, fsg=Object.values(T).reduce((a,x)=>({n:a.n+x.n,tot:a.tot+x.tot,cal:a.cal+x.cal}),z());
   const ref=fsg.tot?fsg.n*100/fsg.tot:null, rows=[], bars=[];
   const line=(name,x,n,sub,key)=>{ const sh=x.tot?x.n*100/x.tot:null; rows.push({c:[(sub?'└ ':'')+name,wlF(n),wlF(x.n),wlF(x.tot),sh==null?'-':sh.toFixed(1)+'%',n?(x.n/n).toFixed(1):'-',(wlP(x.cal,x.n)||'-')+(x.n?'%':'')],cls:sub?'wlsub':''}); if(!sub||1) bars.push({n:(sub?'└ ':'')+name,v:sh}); };
   ['FS WEST','FS EAST','FS CENTRAL','FS SOUTH','FSS Team','FSOM Team'].forEach(t=>{ const x=T[t]; if(!x) return; line(t.replace(/^FS\s*/,''),x,hc(n=>wlTeam(n)===t),false);
@@ -6496,7 +6537,7 @@ function wlAcadUnitHtml(months){
 /* ---------- 그리기 ---------- */
 const wlF=v=>v==null?'-':Math.round(v).toLocaleString('ko-KR'), wlP=(a,b)=>b?(a*100/b).toFixed(1):null, wlH=m=>m==null?'-':(m/60).toLocaleString('ko-KR',{maximumFractionDigits:0});
 /* 작업지시서 5단계: Workload 위 카드용 — 사람 단위 자료(인사 연장근무·이동거리)를 팀(없으면 FSG) 구성원 합으로. 직원 화면에는 자료가 없어 「–」 */
-function wlPeople(team){ return ROSTER.filter(r=>r[0]!=='김민결'&&(!team||r[1]===team)).map(r=>r[0]); }
+function wlPeople(team,months){ return rosterFor(months).filter(r=>r[0]!=='김민결'&&(!team||r[1]===team)).map(r=>r[0]); }   /* 그 기간 인원(퇴사자 제외) */
 function wlHrSum(ppl,months){ const H=HRDATA&&HRDATA.h; if(!H) return {none:true,h:0,n:0};
   const cov=months.filter(m=>Object.keys(H).filter(n=>H[n]&&H[n][m]!=null).length>=5); let h=0,n=0;
   ppl.forEach(p=>{ const x=H[p]; if(!x) return; let s=0,any=false; months.forEach(m=>{ if(x[m]!=null){ s+=+x[m]||0; any=true; } }); if(any){ h+=s; n++; } });
@@ -6539,7 +6580,7 @@ function renderWl(){
   h+=`<h2 class="sec">업무부하 요약 <span class="ovchip none">카드마다 단위가 다름 — 서로 더하지 않음</span> <small>방문 = 같은 병원·같은 날 이어진 활동 1건(Organization 처리 건수와 다름) · 시간 · km · 학술 = FS Portal 집계 · 많다고 좋은 실적이 아님</small></h2><section class="ovkpi c3 wlk" aria-label="업무부하 핵심 지표">`;
   /* 작업지시서 5단계(2026-12-06): 위 핵심 카드 = 전체 방문 · 야간·휴일 방문 · 정규근무 외 · 인사 OT · 이동거리 · 학술 응대(카드마다 단위가 달라 서로 더하지 않음).
      수탁기관 카드는 「기관 유형」 탭, CRM 학술 요청 비중·야간 학술 응대는 「학술 응대」 탭 위로 옮김(계산 그대로) */
-  const ppl=wlPeople(team), hr=wlHrSum(ppl,p.months), hrp=wlHrSum(ppl,pp.months), hry=wlHrSum(ppl,yoy.months), mv=wlMoveSum(ppl,p.months), mvp=wlMoveSum(ppl,pp.months), mvy=wlMoveSum(ppl,yoy.months);
+  const ppl=ms=>wlPeople(team,ms), hr=wlHrSum(ppl(p.months),p.months), hrp=wlHrSum(ppl(pp.months),pp.months), hry=wlHrSum(ppl(yoy.months),yoy.months), mv=wlMoveSum(ppl(p.months),p.months), mvp=wlMoveSum(ppl(pp.months),pp.months), mvy=wlMoveSum(ppl(yoy.months),yoy.months);
   const mLab=pp.months.tTo?'전월(한 달 전체)':pp.label, yLab=pp.months.tTo?'전년 같은 달(한 달 전체)':yoy.label.replace('전년 같은 기간','전년');   /* 인사 연장근무·이동거리는 월 단위 자료라 진행 중인 달도 한 달 전체끼리 */
   const nh=A.all.night+A.all.hol, nhp=Ap.all.night+Ap.all.hol, nhy=Ay.all.night+Ay.all.hol;
   h+= dsCell('전체 방문',wlF(A.all.n),'건','공동 방문 '+wlF(A.q.joint)+'건 포함',two(wlD(A.all.n,Ap.all.n,'건',pp.label),wlD(A.all.n,Ay.all.n,'건',yoy.label.replace('전년 같은 기간','전년'))),'단위: 방문(같은 병원·같은 날 이어진 활동 = 1건, 원격·사내 제외)');
@@ -6573,7 +6614,7 @@ function renderWl(){
 function wlOfficeHtml(team){
   if(!D) return '';
   const p=curPeriod(), s=new Set(p.months), all=wlVisits(D.rows), V=all.filter(v=>s.has(v.mk)&&(!team||v.teams.has(team))), A=wlAgg(V,wlInfo);
-  const U=PROD_UNITS, hc=u=>ROSTER.filter(r=>wlUnit(r[0])===u&&r[0]!=='김민결').length;
+  const U=PROD_UNITS, RM=rosterFor(p.months), hc=u=>RM.filter(r=>wlUnit(r[0])===u&&r[0]!=='김민결').length;
   const rows=U.map(u=>{ const o=A.unit[u]||{n:0,night:0,hol:0,off:0}, l=A.unitLab[u]||{n:0,night:0}, n=hc(u);
     const g5n=V.filter(v=>v.units.has(u)&&wlInfo(v.acct).g).length;
     return {c:[UNIT_SHORT(u),wlF(n),wlF(o.n),wlF(l.n),wlF(o.night),wlF(o.hol),wlOn()?wlF(g5n):'-',n?(o.night/n).toFixed(1):'-',n?(o.off/60/n).toFixed(1):'-']}; });
