@@ -157,6 +157,30 @@ const PR = '이번 년도', PV = '직전 년도';
   ok(near(S6.company.score_avg[PV], P6.company.score_avg[PV]) && near(S6.company.score_avg[PR], P6.company.score_avg[PR]), '직원용 FSG 1인당 = 원본(비교 ' + P6.company.score_avg[PV] + ' / 받은 값 ' + S6.company.score_avg[PV] + ')');
 }
 
+/* ⑦ 직원용 사본의 관리표 담당자·직급 번호도 퇴사 상태를 지킨다(리뷰 지적 회귀) — 같은 사무소·분류에 퇴사자·재직자, 담당 지정은 오늘 기준(eqBase·rosterNow) */
+{
+  const R7 = [['테스트가', 'FS EAST', 'T3'], ['테스트나', 'FS EAST', 'T1'], ['테스트다', 'FS WEST', 'T2']], L7 = { '테스트나': '2026-12-24' };
+  const row = (n, a, e) => [n, a, '서울', e, 0, 0, 0, e, 0, 0, 0, { XN: e }];
+  const eqRows = [row('테스트가', '가병원', 4), row('테스트가', '나병원', 6), row('테스트나', '다병원', 3), row('테스트나', '라병원', 7), row('테스트다', '마병원', 5), row('', '바병원', 2)];
+  const a = html.indexOf('const EQB_FLD='), b = html.indexOf('function eqOutside(');
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const eqBaseOf = (ro, left, rows) => new Function('ROSTER', 'LEFT', 'EQ_FIELD', 'EQD', 'today',
+    'const rosterNow=()=>ROSTER.filter(r=>!(LEFT[r[0]]&&today>LEFT[r[0]])); const wlTeam=n=>{ const r=ROSTER.find(x=>x[0]===n); return r?r[1]:null; };' + html.slice(a, b) + '; return eqBase();')(ro, left, { XN: 'CBC' }, { made: 'x', rows }, today);
+  const B0 = eqBaseOf(R7, L7, eqRows);
+  ok(B0.asg === 15 && B0.un === 12 && B0.fldTeam.CBC['FS EAST'] === 10, '원본: 퇴사자 장비는 담당 미지정');
+  const gradeMix = (ro, left) => ro.filter(r => !(left[r[0]] && today > left[r[0]])).map(r => r[1] + r[2]).sort().join();
+  let bad = 0, badG = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    let x = seed; const rnd = n => { const u = new Uint8Array(n); for (let i = 0; i < n; i++) { x = (x * 16807) % 2147483647; u[i] = x & 255; } return u; };
+    const B = SC.staffBundle({ raw: [], roster: R7, office: {}, newbie: [], left: L7, encodeAct: PD.encodeAct, rnd, eq: { rows: eqRows, src: 's', made: 'x' }, made: 'x' });
+    const S = eqBaseOf(B.ros.roster, B.ros.left, B.eq.rows);
+    if (S.asg !== B0.asg || S.un !== B0.un || JSON.stringify(S.fldTeam) !== JSON.stringify(B0.fldTeam)) bad++;
+    if (gradeMix(B.ros.roster, B.ros.left) !== gradeMix(R7, L7)) badG++;
+  }
+  ok(bad === 0, '직원용 관리표: 담당 지정·미지정·팀별 장비가 원본과 같음(30회 중 다른 결과 ' + bad + '회)');
+  ok(badG === 0, '직원용 명단: 퇴사 뒤 팀 직급 구성이 원본과 같음(30회 중 다른 결과 ' + badG + '회)');
+}
+
 /* ⑤ 상수 표기 — 보고서 엔진·PC 올리기가 정규식으로 읽는다 */
 {
   ok(/^const LEFT=\{[^}\n]*\};$/m.test(html), 'fsg-kpi.html: const LEFT={…}; 한 줄');

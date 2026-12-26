@@ -42,7 +42,10 @@ function staffBundle(o){
   const off=o.office||{}, nb=new Set(o.newbie||[]), lf=o.left||{}, real={}, groups={}, cls={}, leftDay={};
   const ros={roster:[],office:{},newbie:[],gradeHist:[],left:{}};
   o.roster.forEach(r=>{ const k=(off[r[0]]?r[1]+' '+off[r[0]]:r[1])+'|'+(r[2]==='팀장'?'L':nb.has(r[0])?'N':'C'); real[r[0]]=k; (groups[k]=groups[k]||[]).push(r); });
-  Object.keys(groups).forEach(k=>{ const g=groups[k], grades=shuffle(g.map(r=>r[2]));
+  /* 직급은 같은 묶음 안에서 섞되, 퇴사자는 퇴사자끼리(같은 마지막 근무일)만 — 퇴사 뒤 기간의 팀 직급 구성이 원본과 같게. 퇴사자가 없는 묶음은 예전과 같다 */
+  const lfd=n=>/^\d{4}-\d\d-\d\d$/.test(lf[n]||'')?lf[n]:'', lst=r=>lfd(r[0]);
+  Object.keys(groups).forEach(k=>{ const g=groups[k], parts={}; g.forEach((r,i)=>(parts[lst(r)]=parts[lst(r)]||[]).push(i));
+    const grades=Object.keys(parts).length===1?shuffle(g.map(r=>r[2])):(()=>{ const out=[]; Object.keys(parts).forEach(x=>{ const ix=parts[x], gs=shuffle(ix.map(i=>g[i][2])); ix.forEach((i,j)=>{ out[i]=gs[j]; }); }); return out; })();
     cls[k]=g.map((r,i)=>{ const id=newId(); ros.roster.push([id,r[1],grades[i]]); if(off[r[0]]) ros.office[id]=off[r[0]]; if(k.slice(-1)==='N') ros.newbie.push(id);
       /* 퇴사자: 번호 하나에 마지막 근무일을 붙이고, 그날 뒤의 기록은 그 번호에 주지 않는다(같은 묶음의 인원 수가 기간마다 맞게) */
       const ld=/^(\d{4})-(\d\d)-(\d\d)$/.exec(lf[r[0]]||''); if(ld){ ros.left[id]=ld[0]; leftDay[id]=Date.UTC(+ld[1],+ld[2]-1,+ld[3])/86400000; } return id; }); });
@@ -56,7 +59,9 @@ function staffBundle(o){
     if(own) names.add(own); at.forEach(n=>names.add(n));
     return {st:r.st,ft:r.ft,own:own?(pick(own,acct,day)||OUT):'',att:at.map(n=>pick(n,acct,day)).filter(Boolean).join(';'),err:r.err,acct:r.acct,sn:r.sn,prod:r.prod,purp:r.purp,subj:r.subj,t:r.t,e:r.e,c:r.c}; });
   let eq=null;
-  if(o.eq&&o.eq.rows){ eq={rows:o.eq.rows.map(r=>{ const c=r.slice(), n=String(r[0]||'').trim(), k=real[n]; if(n) names.add(n); c[0]=!n?'':k?cls[k][ri(cls[k].length)]:OUT; return c; }),src:o.eq.src||'',made:o.eq.made||''}; }
+  /* 관리표 담당자 번호: 같은 묶음 안에서, 원래 담당자와 퇴사 상태(마지막 근무일)가 같은 번호만 — 담당 지정·미지정과 팀 합계가 원본과 같게 */
+  const eqPool=(k,n)=>{ const d=lfd(n); return cls[k].filter(id=>(ros.left[id]||'')===d); };
+  if(o.eq&&o.eq.rows){ eq={rows:o.eq.rows.map(r=>{ const c=r.slice(), n=String(r[0]||'').trim(), k=real[n]; if(n) names.add(n); const pl=k?eqPool(k,n):null; c[0]=!n?'':pl&&pl.length?pl[ri(pl.length)]:OUT; return c; }),src:o.eq.src||'',made:o.eq.made||''}; }
   /* 주제에 적힌 이름 가리기 — 한글 3자 이상은 그대로 찾고, 2자 이하·영문은 앞뒤가 글자가 아닐 때만 */
   const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), nl=[...names].filter(n=>n.length>=2).sort((a,b)=>b.length-a.length);
   const long=nl.filter(n=>n.length>=3&&/^[가-힣]+$/.test(n)), short=nl.filter(n=>!(n.length>=3&&/^[가-힣]+$/.test(n)));
