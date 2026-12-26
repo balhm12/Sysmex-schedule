@@ -661,6 +661,10 @@ body.rpt #ov .ovmix{display:none!important}
 #ov .ovtab tr.row,.dsx .ovtab tr.row{cursor:pointer}#ov .ovtab tr.sel td,.dsx .ovtab tr.sel td{background:var(--tint)}#ov .ovtab tr.sel td:first-child,.dsx .ovtab tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--primary)}
 #ov .ovtab td.st-good,.dsx .ovtab td.st-good{color:var(--good-t,#26782D);font-weight:700}#ov .ovtab td.st-warn,.dsx .ovtab td.st-warn{color:var(--warn-t,#8F5C06);font-weight:700}#ov .ovtab td.st-bad,.dsx .ovtab td.st-bad{color:var(--bad-t,#C8312E);font-weight:700}
 #ov .ovtag,.dsx .ovtag{font-size:11.5px;margin-left:4px}
+/* 퇴사 표기 칩(2026-12) — 회색 정보 칩(평가 색 없음), 누르면 설명 창 #lftPop */
+.lftchip{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--border);border-radius:4px;font-size:11.5px;font-weight:700;font-style:normal;line-height:18px;color:var(--text-secondary,#5F6B7A);background:transparent;white-space:nowrap;vertical-align:1px;cursor:help}
+.lftchip:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+#lftPop{position:fixed;z-index:80;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:13px;font-weight:400;line-height:1.5;box-shadow:0 4px 12px rgba(0,0,0,.14)}
 #ov .ovpro,.dsx .ovpro{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--border)}
 #ov .ovpc,.dsx .ovpc{padding:12px 14px;border-left:1px solid var(--border)}#ov .ovpc:first-child,.dsx .ovpc:first-child{border-left:0}
 #ov .ovpc .ovl,.dsx .ovpc .ovl{font-size:14px}#ov .ovpc .ovv,.dsx .ovpc .ovv{font-size:28px;margin-top:2px}
@@ -3439,6 +3443,28 @@ const monthsStart=ms=>{ const a=[].concat(ms||[]).filter(Boolean).sort(); return
 const rosterOn=day=>ROSTER.filter(r=>!leftBy(r[0],day));
 const rosterFor=ms=>rosterOn(monthsStart(ms));   /* 그 기간(월 목록) 인원 — 시작일에 이미 퇴사한 사람 제외 */
 const rosterNow=()=>rosterOn(kstDay());
+/* 퇴사 표기(2026-12, 사용자 요청 「퇴사로 인한 KPI 영향이 있으면 표기」) — 이름 없이 인원 수·날짜만(직원용 화면도 같음).
+   단위(FSG·팀·사무소)에 LEFT 사람이 있고 ① 선택 기간 안에 마지막 근무일이 있거나 ② 선택·비교 기간의 인원이 달라지면 표시. 문구는 LEFT 날짜로 만든다 */
+function leftUnitsOf(n){ const r=ROSTER.find(x=>x[0]===n); if(!r) return []; const o=OFFICE[n]; return ['FSG',r[1]].concat(o?[r[1]+' '+o]:[]); }
+function leftNote(unit,sel,cmp){
+  const s0=monthsStart(sel), c0=cmp&&cmp.length?monthsStart(cmp):null, sm=new Set([].concat(sel||[]));
+  const hit=Object.keys(LEFT).filter(n=>leftUnitsOf(n).includes(unit||'FSG')).map(n=>({d:LEFT[n],inSel:sm.has(String(LEFT[n]).slice(0,7)),chg:c0!=null&&leftBy(n,s0)!==leftBy(n,c0)})).filter(x=>x.inSel||x.chg);
+  if(!hit.length) return null;
+  const by={}; hit.forEach(x=>{ by[x.d]=(by[x.d]||0)+1; });
+  const y0=String(s0||'').slice(0,4), md=d=>(d.slice(0,4)!==y0?d.slice(0,4)+'/':'')+(+d.slice(5,7))+'/'+(+d.slice(8,10)), from=d=>shiftMonth(d.slice(0,7),1), ds=Object.keys(by).sort(), chg=hit.some(x=>x.chg);
+  const head=ds.length===1?`${md(ds[0])} 퇴사 ${by[ds[0]]}명 — ${from(ds[0])}부터 인원·1인당 값에서 제외`:ds.map(d=>`${md(d)} 퇴사 ${by[d]}명(${from(d)}부터 제외)`).join(', ')+' — 인원·1인당 값에서 제외';
+  return {n:hit.length, chg, text:head+'. 퇴사 전 실적은 그대로 포함'+(chg?'. 비교 기간과 인원이 달라 1인당 증감에 인원 변화가 들어 있음':'')};
+}
+function leftNotes(sel,cmp){ const o={}; ['FSG'].concat(TEAMS,PROD_UNITS).forEach(u=>{ const v=leftNote(u,sel,cmp); if(v) o[u]=v; }); return o; }
+function leftChipHtml(nt){ if(!nt) return ''; const t=String(nt.text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); return `<span class="lftchip" tabindex="0" role="note" title="${t}" aria-label="${t}">퇴사 ${nt.n}</span>`; }
+/* 칩을 누르면(휴대폰)·Enter 면 설명 창 — 행·카드 선택으로 넘어가지 않게 잡는다 */
+(function(){ let pop=null; const show=c=>{ if(!pop){ pop=document.createElement('div'); pop.id='lftPop'; pop.setAttribute('role','tooltip'); document.body.appendChild(pop); }
+    pop.textContent=c.getAttribute('aria-label')||''; pop.hidden=false; pop._for=c; const r=c.getBoundingClientRect(), w=Math.min(320,innerWidth-24); pop.style.width=w+'px';
+    pop.style.left=Math.max(12,Math.min(r.left,innerWidth-w-12))+'px'; pop.style.top=Math.min(r.bottom+6,innerHeight-90)+'px'; };
+  const hide=()=>{ if(pop) pop.hidden=true; };
+  document.addEventListener('click',e=>{ const c=e.target&&e.target.closest&&e.target.closest('.lftchip'); if(!c){ hide(); return; } e.stopPropagation(); e.preventDefault(); if(pop&&!pop.hidden&&pop._for===c) hide(); else show(c); },true);
+  document.addEventListener('keydown',e=>{ const c=e.target&&e.target.closest&&e.target.closest('.lftchip'); if(c&&(e.key==='Enter'||e.key===' ')){ e.stopPropagation(); e.preventDefault(); show(c); } else if(e.key==='Escape') hide(); },true);
+  addEventListener('scroll',hide,true); })();
 const GRADES = ['팀장','T4','T3','T2','T1'];
 const GCOL = {'팀장':'#005BAC','T4':'#3378BD','T3':'#00B8EE','T2':'#66D4F5','T1':'#B3E9F9'};
 const REGION = {'FS WEST':'수도권(서울·경기·인천)·강원을 East와 분담','FS EAST':'수도권·강원 분담. 강원 전역, 서울 광진·노원, 경기 동두천·가평·여주',
@@ -3757,14 +3783,14 @@ function drawTeamProd(){
   box.innerHTML=`<div class="tpseg"><button data-m="office"${mode==='office'?' class="on"':''}>사무소별</button><button data-m="team"${mode==='team'?' class="on"':''}>팀별</button></div>
     <div class="tpw"><table class="tpt"><thead><tr><th>${mode==='team'?'팀':'사무소'}</th><th title="전체 인원 (비교 인원 = 팀장·신입 제외)">인원</th>
     <th>1인당 처리 건수</th><th>1인당 가중 업무량</th><th title="개인 점수 ÷ FSG 같은 직급 중앙값 × 100 의 팀 평균 — 직급 구성 차이를 보정">직급 보정 지수</th><th>재방문율</th><th>FTFR</th><th>MTTR</th></tr></thead><tbody>${
-    R.map(r=>`<tr class="${sel&&r.k.toUpperCase().startsWith(sel)?'on':''}"><th>${esc(r.name)}</th>
+    R.map(r=>`<tr class="${sel&&r.k.toUpperCase().startsWith(sel)?'on':''}"><th>${esc(r.name)}${leftChipHtml((P.left_note||{})[r.k])}</th>
       <td class="num">${r.n}${r.nc!=null&&r.nc!==r.n?` <span class="tpm">(${r.nc})</span>`:''}</td>
       <td>${bar(r.cs,mx.cs,fsg.cs,r.cs===bC,d(r.cs,r.csP))}</td>
       <td>${bar(r.sc,mx.sc,fsg.sc,r.sc===bS,d(r.sc,r.scP))}</td>
       <td class="num">${r.gi==null?'—':`<span class="${r.gi===bG?'best':''}">${f1(r.gi)}</span>`}</td>
       <td class="num">${pc(r.rev,r.rev!=null&&r.rev<=TARGET_REV)}</td><td class="num">${pc(r.ft,r.ft!=null&&r.ft>=TARGET_FTFR)}</td>
       <td class="num">${r.mttr==null?'—':f1(r.mttr)+'분'}</td></tr>`).join('')}
-    <tr class="tot"><th>FSG 1인당 평균</th><td class="num">(${T.reduce((a,r)=>a+r.nc,0)})</td><td><div class="tpb"><span class="trk"></span><b>${f1(fsg.cs)}</b></div></td><td><div class="tpb"><span class="trk"></span><b>${f1(fsg.sc)}</b></div></td><td class="num">100 기준</td><td></td><td></td><td></td></tr>
+    <tr class="tot"><th>FSG 1인당 평균${leftChipHtml((P.left_note||{}).FSG)}</th><td class="num">(${T.reduce((a,r)=>a+r.nc,0)})</td><td><div class="tpb"><span class="trk"></span><b>${f1(fsg.cs)}</b></div></td><td><div class="tpb"><span class="trk"></span><b>${f1(fsg.sc)}</b></div></td><td class="num">100 기준</td><td></td><td></td><td></td></tr>
     </tbody></table></div>
     <p class="tpn">1인당 값은 인원 수와 무관해 기본은 사무소별(CENTRAL = 대전+광주, SOUTH = 부산+대구) · 부서원 KPI 탭과 같은 계산 · 1인당 = 팀장·신입을 뺀 비교 인원 평균 · 막대의 세로선 = FSG 1인당 평균 · 직급 보정 지수 100 = 같은 직급 FSG 중앙값 · 사무소 재방문율·FTFR은 사무소 거래처 기준 · 재방문율·FTFR = 팀 거래처 평균(위 KPI 카드와 같은 기준)</p>`;
   staffCols(box);
@@ -3908,12 +3934,12 @@ function renderOrg(p, team){
   for(const o of D.rows){ if(!ms.has(o.mk)) continue; o.credits.forEach((n,i)=>{const t=o.cteams[i]; (active[t]=active[t]||new Set()).add(n);}); }
   const gbar=list=>{const n=list.length;return `<div class="gbar">${GRADES.map(g=>{const c=list.filter(r=>r[2]===g).length;return c?`<i style="width:${c/n*100}%;background:${GCOL[g]}" title="${g} ${c}명"></i>`:'';}).join('')}</div>
     <div class="glg">${GRADES.map(g=>{const c=list.filter(r=>r[2]===g).length;return c?`<span><b style="background:${GCOL[g]}"></b>${g} ${c}</span>`:'';}).join('')}</div>`;};
-  const NOW=rosterNow();   /* 팀 구성 카드 = 현재 인원(퇴사자 제외) */
+  const NOW=rosterNow(), LN=leftNotes(p.months,prevPeriod(p).months);   /* 팀 구성 카드 = 현재 인원(퇴사자 제외) · 퇴사 표기는 선택·비교 기간 기준 */
   const cards=TEAMS.map(t=>{const m=NOW.filter(r=>r[1]===t); const lead=m.find(r=>r[2]==='팀장'); const act=active[t]?active[t].size:0;
-    return `<div class="tc${team===t?' sel':''}" role="button" tabindex="0" data-team="${t}" aria-pressed="${team===t}" title="${t} 데이터 보기 · 담당 지역 ${REGION[t]}"><div class="n">${t}</div><div class="hc2">${m.length}<small>명</small></div>${STAFF?'':`<div class="ld">팀장 ${lead?lead[0]:'-'}</div>`}
+    return `<div class="tc${team===t?' sel':''}" role="button" tabindex="0" data-team="${t}" aria-pressed="${team===t}" title="${t} 데이터 보기 · 담당 지역 ${REGION[t]}"><div class="n">${t}</div><div class="hc2">${m.length}<small>명</small>${leftChipHtml(LN[t])}</div>${STAFF?'':`<div class="ld">팀장 ${lead?lead[0]:'-'}</div>`}
       ${gbar(m)}${STAFF?'':`<div class="act">활동 인원 <b>${act}명</b></div>`}<div class="rg">${REGION[t]}</div></div>`;});
   const allAct=Object.values(active).reduce((a,s)=>a+s.size,0);
-  cards.push(`<div class="tc${team?'':' sel'}" role="button" tabindex="0" data-team="" aria-pressed="${!team}" title="FSG 전체 데이터 보기"><div class="n">FSG 전체</div><div class="hc2">${NOW.length}<small>명</small></div><div class="ld">4개 팀</div>${gbar(NOW)}
+  cards.push(`<div class="tc${team?'':' sel'}" role="button" tabindex="0" data-team="" aria-pressed="${!team}" title="FSG 전체 데이터 보기"><div class="n">FSG 전체</div><div class="hc2">${NOW.length}<small>명</small>${leftChipHtml(LN.FSG)}</div><div class="ld">4개 팀</div>${gbar(NOW)}
     ${STAFF?'':`<div class="act">활동 인원 <b>${allAct}명</b></div>`}</div>`);
   $('teams').innerHTML=cards.join('');
   $('orgSub').textContent=`FSG 로스터 ${ROSTER_DATE} 시행 기준 · 카드를 누르면 그 팀만 봅니다`;
@@ -5727,7 +5753,7 @@ function ensureProd(){
       trend_labels:S.trend.map(m=>m.slice(2,4)+'.'+m.slice(5)), trend_names:['최근 12개월','전년 동월'],
       /* 월별 추이 마지막 달이 CRM 추출일이 속한 달이면 아직 집계 중(진행 중) */
       trend_partial:(()=>{const lm=S.trend[S.trend.length-1], c=D.excl&&D.excl.cut; return c&&lm&&c.slice(0,7)===lm?{idx:S.trend.length, month:+lm.slice(5), cut:c}:null;})(),
-      acw:acadWork(), veq:visitEq(), loadw:loadWNow(), loadw_meta:LOADW?{at:LOADW.at||'',by:LOADW.by||''}:null, move:GEO?moveData():null, eq:EQD?{by:eqByPerson(EQD.rows), src:EQD.src||'', made:EQD.made||'', n:EQD.rows.length}:null, sel_months:S.sel, cmp_months:S.cmp, trend_months:S.trend,
+      acw:acadWork(), veq:visitEq(), loadw:loadWNow(), loadw_meta:LOADW?{at:LOADW.at||'',by:LOADW.by||''}:null, move:GEO?moveData():null, eq:EQD?{by:eqByPerson(EQD.rows), src:EQD.src||'', made:EQD.made||'', n:EQD.rows.length}:null, sel_months:S.sel, cmp_months:S.cmp, trend_months:S.trend, left_note:leftNotes(S.sel,S.cmp),
       grade:Object.fromEntries(ROSTER.map(r=>[r[0],r[2]])), promoted:Object.fromEntries(GRADE_HIST.filter(([n,d])=>S.sel.includes(d.slice(0,7))).map(([n,d,prev])=>[n,prev+'→'+rosterMap[n].grade+' ('+d.slice(5).replace('-','/')+')'])), newbie:NEWBIE, ex_lead:$('pExLead').checked, admin_weights:ADMIN});
     $('pCmp').innerHTML=`비교 기간: ${esc(S.cmpLabel)}<br>직급 표시: 현재 · 직급 가중치: 진급자는 시행일부터 새 직급`;
     if(STAFF) staffScrub(PROD);
@@ -5937,7 +5963,7 @@ function rptOps(p,pp,team,cur,prv,act){
   const cell=(l,v,u,unit,d)=>`<div class="ovkc st"><span class="ovl">${l}<span class="ovchip none rptunit">${unit}</span></span><span class="ovv">${v}<small>${u}</small></span><span class="ovd">${d}</span></div>`;
   let R=[]; try{ R=orgRows('team'); }catch(e){}
   const av=R.length?orgAvg():null, tc=R.reduce((a,r)=>a+(r.cnt||0),0), hcAll=R.reduce((a,r)=>a+(r.all||0),0);
-  const org=R.length?`<table class="rptorg"><thead><tr><th>팀</th><th class="num">인원</th><th class="num">처리 건수</th><th class="num">1인당 처리 건수</th></tr></thead><tbody>${R.map(r=>`<tr><td>${esc(r.n)}</td><td class="num">${r.all}${r.hc!==r.all?` <small>(비교 ${r.hc})</small>`:''}</td><td class="num">${r.cnt==null?'-':fmt(r.cnt)}</td><td class="num">${r.per==null?'-':r.per.toFixed(1)}</td></tr>`).join('')}</tbody><tfoot><tr><td>4팀 합계</td><td class="num">${hcAll}${av&&av.hc!==hcAll?` <small>(비교 ${av.hc})</small>`:''}</td><td class="num">${fmt(tc)}</td><td class="num">${av&&av.per!=null?av.per.toFixed(1):'-'}</td></tr></tfoot></table><p class="ovnote">Organization과 같은 값 · 1인당 = 팀장·신입 제외 비교 인원 기준 · 월 단위 계산(진행 중인 달은 그 달의 자료까지)</p>`:'<p class="ovnote">조직 자료 없음</p>';
+  const org=R.length?`<table class="rptorg"><thead><tr><th>팀</th><th class="num">인원</th><th class="num">처리 건수</th><th class="num">1인당 처리 건수</th></tr></thead><tbody>${R.map(r=>`<tr><td>${esc(r.n)}${leftChipHtml((PROD.left_note||{})[r.k])}</td><td class="num">${r.all}${r.hc!==r.all?` <small>(비교 ${r.hc})</small>`:''}</td><td class="num">${r.cnt==null?'-':fmt(r.cnt)}</td><td class="num">${r.per==null?'-':r.per.toFixed(1)}</td></tr>`).join('')}</tbody><tfoot><tr><td>4팀 합계${leftChipHtml((PROD.left_note||{}).FSG)}</td><td class="num">${hcAll}${av&&av.hc!==hcAll?` <small>(비교 ${av.hc})</small>`:''}</td><td class="num">${fmt(tc)}</td><td class="num">${av&&av.per!=null?av.per.toFixed(1):'-'}</td></tr></tfoot></table><p class="ovnote">Organization과 같은 값 · 1인당 = 팀장·신입 제외 비교 인원 기준 · 월 단위 계산(진행 중인 달은 그 달의 자료까지)</p>`:'<p class="ovnote">조직 자료 없음</p>';
   const tot=OV_ACT.reduce((a,x)=>a+act[x[0]],0);
   const mixA=rptMix('업무 유형','처리 건수 기준',OV_ACT.map(([k,n,c],i)=>({n,v:act[k],c,dk:i>=3})));
   const mixB=A?rptMix('시간대','방문 기준',[{n:'평일 주간',v:A.all.day,c:'#84BAE5',dk:true},{n:'평일 야간',v:A.all.night,c:'#005BAC'},{n:'주말·공휴일',v:A.all.hol,c:'#5185C5'}]):'';
@@ -6176,10 +6202,11 @@ function renderOrgTop(p,team,pp,prov,scope){
   const dv=r=>r.per==null||avg.per==null?'-':(Math.abs(r.per-avg.per)<0.05?'0.0':(r.per>avg.per?'+':'−')+Math.abs(r.per-avg.per).toFixed(1));
   $('ogTbl').innerHTML=`<table class="ovtab dsfull ogtab"><thead><tr>${H.map(h=>`<th><span class="dsth">${h}</span></th>`).join('')}</tr></thead><tbody>
     <tr class="tgt"><td>목표</td><td>-</td>${PROD.eq?'<td>-</td><td>-</td>':''}<td>-</td><td>-</td><td>-</td><td>-</td>${PROD.eq?'<td>-</td>':''}<td>-</td><td>100 기준</td><td>${TARGET_FTFR} 이상</td><td>${TARGET_REV} 이하</td><td>${TARGET_MTTR} 이하</td><td>-</td></tr>
-    ${rows.map(r=>`<tr class="row${r.off?' ovoff':''}${r.sel?' sel':''}" data-k="${esc(r.k)}"${r.kids?` aria-expanded="${r.open}"`:''}><td>${orgName(r)}</td><td>${r.all} <span class="ovsub">(${r.hc})</span></td>${PROD.eq?`<td>${f0(r.eq)}</td><td>${f1(r.eqh)}</td>`:''}<td>${r.cnt==null?'-':fmt(r.cnt)}</td><td>${f0(r.avgm)}</td><td>${f1(r.per)}</td><td>${dv(r)}</td>${PROD.eq?`<td>${f1(r.e100)}</td>`:''}<td>${f1(r.w)}</td><td>${f1(r.gi)}</td>${cell(r.ftfr,'ftfr')}${cell(r.rev,'rev')}${cell(r.mttr,'mttr')}<td>${fmt(r.nRep)}${r.nRep<10?'<span class="ovtag">표본 적음</span>':''}</td></tr>`).join('')}
-    <tr class="tgt"><td>FSG</td><td>${F.all} <span class="ovsub">(${F.hc})</span></td>${PROD.eq?`<td>${f0(F.eq)}</td><td>${f1(F.eqh)}</td>`:''}<td>${fmt(F.cnt)}</td><td>${f0(F.avgm)}</td><td>${f1(F.per)}</td><td>기준</td>${PROD.eq?`<td>${f1(F.e100)}</td>`:''}<td>${f1(avg.w)}</td><td>100.0</td>${cell(FQ.ftfr,'ftfr')}${cell(FQ.rev,'rev')}${cell(FQ.mttr,'mttr')}<td>${fmt(FQ.n)}</td></tr></tbody></table>`;
+    ${rows.map(r=>`<tr class="row${r.off?' ovoff':''}${r.sel?' sel':''}" data-k="${esc(r.k)}"${r.kids?` aria-expanded="${r.open}"`:''}><td>${orgName(r)}${leftChipHtml((PROD.left_note||{})[r.k])}</td><td>${r.all} <span class="ovsub">(${r.hc})</span></td>${PROD.eq?`<td>${f0(r.eq)}</td><td>${f1(r.eqh)}</td>`:''}<td>${r.cnt==null?'-':fmt(r.cnt)}</td><td>${f0(r.avgm)}</td><td>${f1(r.per)}</td><td>${dv(r)}</td>${PROD.eq?`<td>${f1(r.e100)}</td>`:''}<td>${f1(r.w)}</td><td>${f1(r.gi)}</td>${cell(r.ftfr,'ftfr')}${cell(r.rev,'rev')}${cell(r.mttr,'mttr')}<td>${fmt(r.nRep)}${r.nRep<10?'<span class="ovtag">표본 적음</span>':''}</td></tr>`).join('')}
+    <tr class="tgt"><td>FSG${leftChipHtml((PROD.left_note||{}).FSG)}</td><td>${F.all} <span class="ovsub">(${F.hc})</span></td>${PROD.eq?`<td>${f0(F.eq)}</td><td>${f1(F.eqh)}</td>`:''}<td>${fmt(F.cnt)}</td><td>${f0(F.avgm)}</td><td>${f1(F.per)}</td><td>기준</td>${PROD.eq?`<td>${f1(F.e100)}</td>`:''}<td>${f1(avg.w)}</td><td>100.0</td>${cell(FQ.ftfr,'ftfr')}${cell(FQ.rev,'rev')}${cell(FQ.mttr,'mttr')}<td>${fmt(FQ.n)}</td></tr></tbody></table>`;
   staffCols($('ogTbl')); orgWire($('ogTbl')); ogCols();
-  $('ogNote').innerHTML='<b>인원 기준</b> — 인원 열 = 구성원 전체 '+F.all+'명 · 1인당 처리 건수·가중 업무량 = 팀장·신입 제외 '+F.hc+'명'+(PROD.eq?' · 1인당 담당 장비 = 팀장 제외 '+F.np+'명':'')+' · FSG 행 FTFR·재방문율 = 4팀 거래처 전체 평균(Service Quality 와 같은 값), MTTR = 고장 수리 가중 평균. '+'담당 장비·장비 100대당 건수는 「담당기관 관리표」 현재 시점 기준이라 지난 기간의 장비 수와 다를 수 있고, 장비·건수 합계에는 팀장이 맡은 기관·방문도 들어갑니다(1인당 장비는 팀장 제외). 재방문율·FTFR 은 그 조직에 배정된 거래처의 평균이며, 고장 수리 표본이 10건 미만이면 비율이 크게 흔들립니다. 건당 평균 시간 = 작업 시간 ÷ 시간이 기록된 건수(CRM 시작~종료 0~500분, 이동 시간 제외)이며 MTTR 은 그중 고장 수리만 본 값입니다. 팀·사무소마다 인원과 맡은 거래처가 달라 순위로 읽지 않습니다.';
+  const lnF=(PROD.left_note||{}).FSG;
+  $('ogNote').innerHTML=(lnF?'<b>퇴사</b> — '+esc(lnF.text)+'. ':'')+'<b>인원 기준</b> — 인원 열 = 구성원 전체 '+F.all+'명 · 1인당 처리 건수·가중 업무량 = 팀장·신입 제외 '+F.hc+'명'+(PROD.eq?' · 1인당 담당 장비 = 팀장 제외 '+F.np+'명':'')+' · FSG 행 FTFR·재방문율 = 4팀 거래처 전체 평균(Service Quality 와 같은 값), MTTR = 고장 수리 가중 평균. '+'담당 장비·장비 100대당 건수는 「담당기관 관리표」 현재 시점 기준이라 지난 기간의 장비 수와 다를 수 있고, 장비·건수 합계에는 팀장이 맡은 기관·방문도 들어갑니다(1인당 장비는 팀장 제외). 재방문율·FTFR 은 그 조직에 배정된 거래처의 평균이며, 고장 수리 표본이 10건 미만이면 비율이 크게 흔들립니다. 건당 평균 시간 = 작업 시간 ÷ 시간이 기록된 건수(CRM 시작~종료 0~500분, 이동 시간 제외)이며 MTTR 은 그중 고장 수리만 본 값입니다. 팀·사무소마다 인원과 맡은 거래처가 달라 순위로 읽지 않습니다.';
   /* ③ 담당 장비 × 업무량 산점도 */
   try{ orgScatter(); }catch(e){ console.error('조직 산점도',e); $('ogScBox').innerHTML='<p class="empty-note">그래프를 그리지 못했습니다: '+esc(e.message||e)+'</p>'; }
   /* ④ 인원 대비 업무량 — 지표에 따라 막대(0 기준) 또는 도트 플롯(목표·평균 대비) */
@@ -6614,10 +6641,10 @@ function renderWl(){
 function wlOfficeHtml(team){
   if(!D) return '';
   const p=curPeriod(), s=new Set(p.months), all=wlVisits(D.rows), V=all.filter(v=>s.has(v.mk)&&(!team||v.teams.has(team))), A=wlAgg(V,wlInfo);
-  const U=PROD_UNITS, RM=rosterFor(p.months), hc=u=>RM.filter(r=>wlUnit(r[0])===u&&r[0]!=='김민결').length;
+  const U=PROD_UNITS, RM=rosterFor(p.months), hc=u=>RM.filter(r=>wlUnit(r[0])===u&&r[0]!=='김민결').length, LNW=leftNotes(p.months,prevPeriod(p).months);
   const rows=U.map(u=>{ const o=A.unit[u]||{n:0,night:0,hol:0,off:0}, l=A.unitLab[u]||{n:0,night:0}, n=hc(u);
     const g5n=V.filter(v=>v.units.has(u)&&wlInfo(v.acct).g).length;
-    return {c:[UNIT_SHORT(u),wlF(n),wlF(o.n),wlF(l.n),wlF(o.night),wlF(o.hol),wlOn()?wlF(g5n):'-',n?(o.night/n).toFixed(1):'-',n?(o.off/60/n).toFixed(1):'-']}; });
+    return {c:[UNIT_SHORT(u)+leftChipHtml(LNW[u]),wlF(n),wlF(o.n),wlF(l.n),wlF(o.night),wlF(o.hol),wlOn()?wlF(g5n):'-',n?(o.night/n).toFixed(1):'-',n?(o.off/60/n).toFixed(1):'-']}; });
   return `<h3>사무소별 업무부하 <span class="ovchip none">단위: 방문(현장 출동 횟수)</span> <span class="ovsub">같은 병원·같은 날 이어진 활동 = 1건 · 공동 방문은 참여 사무소마다 1건 · Organization 의 처리 건수(KPI)와 단위가 다름</span></h3>${wlTbl(['사무소','인원','방문','수탁기관','평일 야간','주말·공휴일','5대 수탁','1인당 야간','1인당 정규근무 외(시간)'],rows)}<p class="ovnote">시간대·기관·지역별 자세한 분석은 <a href="#workload" data-go="wl">Workload</a>에서 봅니다. 학술 응대는 응대 직원 정보가 없어 사무소별로 나누지 않습니다.</p>`;
 }
 function wlMonthSeries(all,m12,team,fn){ const s=new Set(m12), by={}; all.forEach(v=>{ if(!s.has(v.mk)||(team&&!v.teams.has(team))) return; const k=fn(v); if(k==null) return; (by[k]||(by[k]={}))[v.mk]=(by[k][v.mk]||0)+1; }); return by; }
@@ -6814,7 +6841,7 @@ function xHead(el){ const H=[...document.querySelectorAll('h2,h3,h4')].filter(h=
 const xNum=t=>{ const m=String(t).trim().replace(/\s+/g,' ').match(/^([▲▼+\-−]?\s?)([\d,]+(?:\.\d+)?)\s*(%|%p|건|분|대|명|시간|곳|배)?$/); if(!m) return t; const v=parseFloat(m[2].replace(/,/g,''))*(/[−\-▼]/.test(m[1])?-1:1); return isNaN(v)?t:v; };
 /* 2026-12-17: 값과 작은 숫자(Z점수 등)가 한 칸에 붙어 「361.1+2.06」처럼 나가던 것 — 칸에 data-xv(값)·data-xz(Z)가 있으면 두 열로,
    머리글에 data-x2 가 있으면 「제목」「제목 Z」 두 열로 나눈다. 정렬 표시(▲▼)는 머리글에서 뺀다 */
-const xCell=c=>{ const t=c.textContent.replace(/\s+/g,' ').trim();
+const xCell=c=>{ const lc=c.querySelector&&c.querySelector('.lftchip'), t=(lc?(()=>{ const k=c.cloneNode(true); k.querySelectorAll('.lftchip').forEach(x=>{ x.textContent=' ('+x.textContent+')'; }); return k.textContent; })():c.textContent).replace(/\s+/g,' ').trim();   /* 퇴사 칩은 「광주 (퇴사 1)」처럼 */
   if(c.tagName==='TH'){ const h=t.replace(/\s*[▲▼]$/,''); return c.hasAttribute('data-x2')?[h,h+' '+c.getAttribute('data-x2')]:[h]; }
   if(c.hasAttribute('data-xv')){ const z=c.getAttribute('data-xz'); return [c.getAttribute('data-xv')||'자료 없음', z===''?'':+z]; }
   return [t]; };
