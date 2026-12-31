@@ -110,15 +110,16 @@ export function createHeroAnimator(rig: HeroRig): (dt: number, state: PlayerMode
     // 걷기/달리기: 허벅지는 앞뒤로, 정강이는 뒤로 갈 때 접힌다. 팔은 반대로. 달리기는 보폭·무릎·팔이 크고 들썩임이 세다
     const amount = state.moving ? 1 : 0;
     walkT += dt * (state.speed > 0 ? state.speed * (1.7 - run * 0.3) : 0);
-    const stride = 0.8 + run * 0.35;
+    // 보폭·무릎·팔 흔들림은 눈에 띄게 크게 (휴대폰 화면에서도 걷는 게 보이도록)
+    const stride = 1.0 + run * 0.4;
     const swing = Math.sin(walkT) * stride * amount;
-    const kneeL = Math.max(0, -Math.sin(walkT)) * (0.9 + run * 0.5) * amount;
-    const kneeR = Math.max(0, Math.sin(walkT)) * (0.9 + run * 0.5) * amount;
+    const kneeL = Math.max(0, -Math.sin(walkT)) * (1.1 + run * 0.6) * amount;
+    const kneeR = Math.max(0, Math.sin(walkT)) * (1.1 + run * 0.6) * amount;
     toward(legL.upper, 'x', swing + squash * 2, k);
     toward(legR.upper, 'x', -swing + squash * 2, k);
     toward(legL.lower, 'x', kneeL + squash * 3, k);
     toward(legR.lower, 'x', kneeR + squash * 3, k);
-    toward(armL.upper, 'x', -swing * (0.8 + run * 0.4), k);
+    toward(armL.upper, 'x', -swing * (1.0 + run * 0.5), k);
     toward(armL.lower, 'x', -0.3 - Math.max(0, -swing) * 0.4 - run * 0.6, k);
     // 숨쉬기(정지)·들썩임(이동)·착지 눌림
     const breathe = state.moving ? 0 : Math.sin(idleT * 2.2) * 0.012;
@@ -145,13 +146,14 @@ export function createHeroAnimator(rig: HeroRig): (dt: number, state: PlayerMode
       const dirSign = spin ? 1 : sweep;
       const windup = Math.min(1, p * 2.5);
       const swingK = Math.sin(p * Math.PI);
-      armR.upper.rotation.x = -Math.PI / 2 * windup - swingK * 0.4;
-      armR.upper.rotation.y = (0.5 - p) * 1.8 * dirSign;
+      // 손이 크게 움직이게: 뒤로 더 당겼다가 더 넓게 뿌린다
+      armR.upper.rotation.x = -Math.PI / 2 * windup - swingK * 0.6;
+      armR.upper.rotation.y = (0.5 - p) * 2.4 * dirSign;
       armR.lower.rotation.x = -0.6 * (1 - p) - 0.2;
       torso.rotation.y = spin ? p * Math.PI * 2 : (0.5 - p) * 0.55 * dirSign;
       head.rotation.y = spin ? 0 : (0.5 - p) * 0.3 * dirSign;
     } else {
-      toward(armR.upper, 'x', swing * (0.8 + run * 0.4) - 0.1, ease(dt, 10));
+      toward(armR.upper, 'x', swing * (1.0 + run * 0.5) - 0.1, ease(dt, 10));
       toward(armR.upper, 'y', 0, ease(dt, 10));
       toward(armR.lower, 'x', -0.35 + Math.sin(idleT * 2.2) * 0.03, ease(dt, 10));
       toward(torso, 'y', 0, ease(dt, 10));

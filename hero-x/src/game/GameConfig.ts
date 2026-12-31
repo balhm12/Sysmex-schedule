@@ -111,7 +111,7 @@ export interface EnemySpawnConfig {
 }
 
 /** 무기 외형 종류 (EquipmentVisuals 가 코드로 만든다) */
-export type WeaponLook = 'sword' | 'axe' | 'hammer' | 'spear' | 'blaster' | 'bow' | 'cannon' | 'rifle';
+export type WeaponLook = 'sword' | 'axe' | 'hammer' | 'spear' | 'blaster' | 'bow' | 'cannon' | 'rifle' | 'fist';
 /** 방어구 외형 종류 */
 export type ArmorLook = 'vest' | 'plate' | 'suit' | 'cloak';
 
@@ -358,6 +358,10 @@ export interface GameConfigType {
     goldMax: number;
     /** 적 점수 1점당 경험치 */
     xpPerScore: number;
+    /** 검이 아직 없을 때 쇠 조각(검 재료)이 떨어질 확률 0~1 (검을 가진 뒤에는 떨어지지 않는다) */
+    scrapChance: number;
+    /** 쇠 조각 없이 연속으로 처치한 수가 이 값에 닿으면 다음 처치에서 반드시 떨어진다 (운이 나빠 못 만드는 일 방지) */
+    scrapPity: number;
     /** 바닥에 남아 있는 시간(초) */
     lifetime: number;
     /** 이 거리 안에 오면 플레이어 쪽으로 끌려온다 */
@@ -490,6 +494,17 @@ export interface GameConfigType {
     /** 플레이어 발밑 위치 고리: 반지름, 투명도, 색 (opacity 0 이면 안 보임) */
     playerRing: { radius: number; opacity: number; color: string };
   };
+  /** 검 만들기: 처음에는 검이 없고(맨주먹) 쇠 조각을 모아 출발 구역의 모루에서 만든다 */
+  crafting: {
+    /** 검 하나에 드는 쇠 조각 수 */
+    swordCost: number;
+    /** 모루와 상호작용할 수 있는 거리 */
+    interactRange: number;
+    /** 모루 자리: 던전 출발 지점에서의 치우침 (출발 구역 안이어야 한다) */
+    anvilOffset: { x: number; z: number };
+    /** 보물 상자에서 쇠 조각이 나올 확률 0~1 (검이 없을 때만) */
+    chestScrapChance: number;
+  };
   /** 성능 */
   performance: {
     /** 자동 화질 판단 간격(초): 이 시간 동안의 평균 FPS 로 판단 */
@@ -516,7 +531,7 @@ export interface GameConfigType {
 }
 
 export const GameConfig: GameConfigType = {
-  meta: { title: 'HERO X', subtitle: '모험의 던전', version: '1.31.2', school: '창릉초등학교' },
+  meta: { title: 'HERO X', subtitle: '모험의 던전', version: '1.32.0', school: '창릉초등학교' },
 
   controls: {
     up: ['KeyW', 'ArrowUp'],
@@ -590,6 +605,21 @@ export const GameConfig: GameConfigType = {
     },
     weaponStyles: {
       // ---- 근접 ----
+      // 검이 없을 때(맨주먹): 짧고 약한 주먹 두 번 + 밀어 치기. 쇠 조각을 모아 모루에서 검을 만들면 'sword' 로 바뀐다
+      fist: {
+        label: '맨주먹',
+        description: '검이 없다. 짧고 약한 주먹 두 번 뒤 밀어 치기. 쇠 조각 3개를 모아 모루에서 검을 만들자.',
+        look: 'fist',
+        melee: {
+          window: 0.5,
+          cooldownMul: 0.85,
+          steps: [
+            { damageMul: 0.45, rangeMul: 0.6, arcDegrees: 80, swingTime: 0.15, cooldownMul: 1, knockbackMul: 0.5, sweep: 'right', color: '#ffffff' },
+            { damageMul: 0.5, rangeMul: 0.6, arcDegrees: 80, swingTime: 0.15, cooldownMul: 1, knockbackMul: 0.5, sweep: 'left', color: '#ffffff' },
+            { damageMul: 0.8, rangeMul: 0.7, arcDegrees: 100, swingTime: 0.24, cooldownMul: 1.5, knockbackMul: 1.3, sweep: 'right', color: '#ffe066' },
+          ],
+        },
+      },
       sword: {
         label: '5단 베기',
         description: '가로 → 되돌려 → 가로 → 올려 베기 → 회전 베기. 마무리에 맞은 적은 감전된다.',
@@ -927,6 +957,8 @@ export const GameConfig: GameConfigType = {
     goldMin: 3,
     goldMax: 12,
     xpPerScore: 1,
+    scrapChance: 0.5,
+    scrapPity: 2,
     lifetime: 20,
     magnetRange: 3.5,
     magnetSpeed: 6,
@@ -1023,6 +1055,12 @@ export const GameConfig: GameConfigType = {
     beacon: { radius: 3.2, opacity: 0.14, height: 3.5, color: '#5cf2d8' },
     playerRing: { radius: 0.62, opacity: 0.45, color: '#bffcf2' },
   },
+  crafting: {
+    swordCost: 3,
+    interactRange: 2.2,
+    anvilOffset: { x: 3.2, z: 1.5 },
+    chestScrapChance: 0.8,
+  },
   performance: {
     autoQualityInterval: 6,
     autoQualityFps: 30,
@@ -1106,6 +1144,11 @@ export const CONFIG_LIMITS: Record<string, { min: number; max: number }> = {
   'loot.goldMin': { min: 0, max: 99999 },
   'loot.goldMax': { min: 0, max: 99999 },
   'loot.xpPerScore': { min: 0.1, max: 100 },
+  'loot.scrapChance': { min: 0, max: 1 },
+  'loot.scrapPity': { min: 0, max: 50 },
+  'crafting.swordCost': { min: 1, max: 50 },
+  'crafting.interactRange': { min: 0.5, max: 8 },
+  'crafting.chestScrapChance': { min: 0, max: 1 },
   'loot.lifetime': { min: 1, max: 600 },
   'loot.magnetRange': { min: 0, max: 30 },
   'loot.magnetSpeed': { min: 0, max: 50 },

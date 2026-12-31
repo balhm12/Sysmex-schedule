@@ -34,6 +34,7 @@ export class HUD {
       <div class="hud-panel hud-stats">
         <div><span class="hud-label">던전</span><b id="hud-dungeon"></b></div>
         <div><span class="hud-label">상자</span><b id="hud-chests">0 / 0</b></div>
+        <div id="hud-scrap-row" hidden><span class="hud-label">쇠 조각</span><b id="hud-scrap">0 / 3</b></div>
         <div><span class="hud-label">남은 적</span><b id="hud-enemies">0</b></div>
         <div><span class="hud-label">처치</span><b id="hud-kills">0</b></div>
         <div><span class="hud-label">점수</span><b id="hud-score">0</b></div>
@@ -110,6 +111,16 @@ export class HUD {
   }
 
   /** 열린 상자 수 */
+  /** 쇠 조각(검 재료) 수. 검이 생기면 숨긴다 */
+  setScrap(n: number, cost: number, show: boolean): void {
+    const row = this.root.querySelector('#hud-scrap-row') as HTMLElement | null;
+    if (!row) return;
+    if (row.hidden === show) row.hidden = !show;
+    const text = `${n} / ${cost}`;
+    const el = row.querySelector('#hud-scrap') as HTMLElement;
+    if (el.textContent !== text) el.textContent = text;
+  }
+
   setChests(opened: number, total: number): void {
     const text = `${opened} / ${total}`;
     if (this.chestText.textContent !== text) this.chestText.textContent = text;

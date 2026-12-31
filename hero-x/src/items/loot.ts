@@ -7,7 +7,7 @@
 import type { ItemInstance } from './ItemDatabase';
 
 /** 떨어지는 아이템 종류 */
-export type ItemKind = 'heal' | 'xp' | 'gold' | 'equip';
+export type ItemKind = 'heal' | 'xp' | 'gold' | 'equip' | 'scrap';
 
 export interface Drop {
   kind: ItemKind;
@@ -30,6 +30,8 @@ export interface LootTable {
   xpPerScore: number;
   /** 장비가 떨어질 확률 0~1 (없으면 0) */
   equipChance?: number;
+  /** 쇠 조각(검 재료)이 떨어질 확률 0~1 (없으면 0). 'force' 면 반드시 */
+  scrapChance?: number | 'force';
 }
 
 /**
@@ -46,6 +48,7 @@ export function rollLoot(enemyScore: number, table: LootTable, random: () => num
     drops.push({ kind: 'gold', amount: Math.round(table.goldMin + random() * span) });
   }
   if (makeItem && random() < (table.equipChance ?? 0)) drops.push({ kind: 'equip', amount: 0, item: makeItem() });
+  if (table.scrapChance === 'force' || random() < (table.scrapChance ?? 0)) drops.push({ kind: 'scrap', amount: 1 });
   return drops;
 }
 
@@ -56,6 +59,8 @@ export interface ChestLootTable {
   healChance: number;
   /** 회복량 (GameConfig.loot.healAmount) */
   healAmount: number;
+  /** 쇠 조각 확률 0~1 (검이 없을 때만 넘긴다) */
+  scrapChance?: number;
 }
 
 /** 보물 상자 보상: 골드는 항상, 장비·회복은 확률 */
@@ -65,5 +70,6 @@ export function rollChestLoot(table: ChestLootTable, random: () => number = Math
   drops.push({ kind: 'gold', amount: Math.round(table.goldMin + random() * span) });
   if (makeItem && random() < table.equipChance) drops.push({ kind: 'equip', amount: 0, item: makeItem() });
   if (random() < table.healChance) drops.push({ kind: 'heal', amount: table.healAmount });
+  if (random() < (table.scrapChance ?? 0)) drops.push({ kind: 'scrap', amount: 1 });
   return drops;
 }

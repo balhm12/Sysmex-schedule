@@ -37,12 +37,14 @@ export class LootSystem {
     xp: new THREE.OctahedronGeometry(0.3, 0),
     gold: new THREE.CylinderGeometry(0.26, 0.26, 0.1, 16),
     equip: new THREE.BoxGeometry(0.5, 0.36, 0.34),
+    scrap: new THREE.TetrahedronGeometry(0.34, 0),
   };
   private readonly mats: Record<ItemKind, THREE.Material> = {
     heal: pbr({ color: 0xff4f79, emissive: 0x551122, emissiveIntensity: 1.2, roughness: 0.35, metalness: 0.3 }),
     xp: pbr({ color: 0x5cf2d8, emissive: 0x0f4a44, emissiveIntensity: 1.2, roughness: 0.35, metalness: 0.3 }),
     gold: pbr({ color: 0xffd23f, emissive: 0x4d3a00, emissiveIntensity: 1.2, roughness: 0.35, metalness: 0.3 }),
     equip: pbr({ color: 0xcdd6f4, emissive: 0x333a55, emissiveIntensity: 1.2, roughness: 0.35, metalness: 0.3 }),
+    scrap: pbr({ color: 0x9aa3ad, emissive: 0x2a2f36, emissiveIntensity: 1.0, roughness: 0.4, metalness: 0.9 }),
   };
 
   constructor(scene: THREE.Scene) {
@@ -51,18 +53,21 @@ export class LootSystem {
   }
 
   /** 적 처치 보상을 굴려 바닥에 떨어뜨린다 */
-  dropFor(enemyScore: number, at: Vec2, rewardMul: { gold: number; xp: number } = { gold: 1, xp: 1 }): Drop[] {
+  dropFor(enemyScore: number, at: Vec2, rewardMul: { gold: number; xp: number } = { gold: 1, xp: 1 }, scrap: 'none' | 'chance' | 'force' = 'none'): Drop[] {
     const l = GameConfig.loot;
-    const table = { ...l, xpPerScore: l.xpPerScore * rewardMul.xp, goldMin: Math.round(l.goldMin * rewardMul.gold), goldMax: Math.round(l.goldMax * rewardMul.gold), equipChance: GameConfig.equipment.dropChance };
+    const table = {
+      ...l, xpPerScore: l.xpPerScore * rewardMul.xp, goldMin: Math.round(l.goldMin * rewardMul.gold), goldMax: Math.round(l.goldMax * rewardMul.gold), equipChance: GameConfig.equipment.dropChance,
+      scrapChance: scrap === 'force' ? ('force' as const) : scrap === 'chance' ? l.scrapChance : 0,
+    };
     const drops = rollLoot(enemyScore, table, Math.random, () => generateRandomItem());
     this.scatter(drops, at, 0.6);
     return drops;
   }
 
   /** 보물 상자 보상을 굴려 상자 앞에 흩어 놓는다 */
-  dropChest(at: Vec2): Drop[] {
+  dropChest(at: Vec2, scrapChance = 0): Drop[] {
     const t = GameConfig.dungeon.chestLoot;
-    const drops = rollChestLoot({ ...t, healAmount: GameConfig.loot.healAmount }, Math.random, () => generateRandomItem());
+    const drops = rollChestLoot({ ...t, healAmount: GameConfig.loot.healAmount, scrapChance }, Math.random, () => generateRandomItem());
     this.scatter(drops, at, 1.1);
     return drops;
   }

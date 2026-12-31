@@ -14,7 +14,9 @@ import { EnemySpawner } from '../enemies/EnemySpawner';
 import { InputManager } from '../input/InputManager';
 import { TouchControls } from '../input/TouchControls';
 import { EquipmentSystem, applyDefense } from '../items/EquipmentSystem';
-import { ITEM_TEMPLATES, createItem, generateItemAtLeast, type ItemInstance } from '../items/ItemDatabase';
+import { ITEM_TEMPLATES, createItem, findTemplate, generateItemAtLeast, type ItemInstance } from '../items/ItemDatabase';
+import { Anvil } from '../dungeon/Anvil';
+import { SWORD_TEMPLATE_ID, anvilPosition, craftStatus, scrapDropMode } from '../items/crafting';
 import { meleeComboFor, weaponStyleFor } from '../items/weaponStyle';
 import type { EquipmentLooks } from '../player/EquipmentVisuals';
 import { LootSystem } from '../items/LootSystem';
@@ -129,6 +131,10 @@ export interface GameDebugState {
   combo: number;
   /** 감전시킨 횟수·지금 감전 중인 적 수·화면의 번개 가닥 수 */
   shocks: number;
+  /** 쇠 조각 수, 검(근접 무기) 보유 여부, 모루 위치 */
+  scrap: number;
+  hasSword: boolean;
+  anvil: { x: number; z: number } | null;
   /** 미리 만든 적 모델 풀 크기·마지막 준비 시간, 마지막 프레임 시뮬레이션 단계 수, 떠 있는 피해 숫자 수 */
   enemyPool: number;
   prewarm: { ms: number; made: number };
@@ -269,6 +275,12 @@ export class Game {
   private rafId = 0;
   private lastTime = 0;
   private frames = 0;
+  /** 출발 구역의 모루(검 만드는 자리) */
+  private anvil: Anvil | null = null;
+  /** 쇠 조각 없이 연속 처치한 수 (운 보정용) */
+  private killsSinceScrap = 0;
+  /** 던전에 들어온 뒤 '검을 만들자' 안내까지 남은 시간(초). 0 이하면 안 보인다 */
+  private craftHintTimer = 0;
   /** 마지막 프레임에 돌린 시뮬레이션 단계 수 (검증용) */
   private lastSteps = 0;
   private fpsFrames = 0;
@@ -315,6 +327,7 @@ export class Game {
     this.chests = new ChestSystem(this.scene, this.dungeonDef.chests);
     this.setupZones();
     this.dungeon.addCollisionBoxes(this.chests.getCollisionBoxes());
+    this.placeAnvil();
     // 충돌 세계는 던전이 바뀌어도 같은 객체를 쓰도록 현재 던전으로 넘겨주는 껍데기를 준다
     const world = { getObstacleBoxes: () => this.dungeon.getObstacleBoxes(), getArenaBounds: () => this.dungeon.getArenaBounds() };
     this.player = new Player(createHeroModel(GameConfig.player.colors), GameConfig.player.startPosition);
@@ -353,7 +366,12 @@ export class Game {
           this.hitStopTime = Math.max(this.hitStopTime, enemy.type === 'boss' ? GameConfig.juice.bossHitStop : GameConfig.juice.hitStop.duration);
           if (enemy.type === 'boss') this.cameraCtrl.shake(GameConfig.juice.slamShake.amp, 0.6);
           if (this.mode === 'intro') this.intro?.onKill();
-          else this.loot.dropFor(enemy.def.score, { x: enemy.position.x, z: enemy.position.z }, this.dungeonDef.rewardMul);
+          else {
+            // 검이 없으면 쇠 조각(검 재료)도 떨어진다. 연속으로 못 받으면 반드시 (loot.scrapPity)
+            const mode = scrapDropMode(this.hasSword(), this.killsSinceScrap, GameConfig.loot.scrapPity);
+            const drops = this.loot.dropFor(enemy.def.score, { x: enemy.position.x, z: enemy.position.z }, this.dungeonDef.rewardMul, mode);
+            if (mode !== 'none') this.killsSinceScrap = drops.some((d) => d.kind === 'scrap') ? 0 : this.killsSinceScrap + 1;
+          }
           this.splitOnDeath(enemy);
           if (this.settings.haptics) vibrate(enemy.type === 'boss' ? [60, 40, 120] : 18);
         }
@@ -363,7 +381,8 @@ export class Game {
       },
       () => this.effectiveDamageMultiplier(),
       (kind) => this.equipment.weaponAttack(kind),
-      (kind) => weaponStyleFor(kind, this.equipment.equipped[kind]),
+      // 인트로 연출에서는 검이 없어도 검술로 (교실 장면은 검을 들고 싸운다)
+      (kind) => (kind === 'melee' && this.mode === 'intro' && !this.equipment.equipped.melee ? GameConfig.combat.weaponStyles.sword : weaponStyleFor(kind, this.equipment.equipped[kind])),
     );
     this.combat.onAttack = (kind, step, finisher) => {
       // 콤보 단계가 오를수록 음이 높아지고, 마무리는 묵직한 소리와 짧은 멈춤
@@ -703,6 +722,8 @@ export class Game {
     this.dungeonSelect.hide();
     this.enterPlay();
     this.hud.showBanner(def.name, 1800);
+    // 검이 없으면 잠시 뒤 만드는 법을 알려 준다
+    this.craftHintTimer = this.hasSword() ? 0 : 2.4;
   }
 
   /** 던전 공간 교체 (같은 던전이면 유지) */
@@ -720,6 +741,7 @@ export class Game {
     this.chests = new ChestSystem(this.scene, def.chests);
     this.setupZones();
     this.dungeon.addCollisionBoxes(this.chests.getCollisionBoxes());
+    this.placeAnvil();
     this.hud.setDungeonName(def.name);
     this.prewarmDungeon();
     Logger.info(`던전 '${def.name}' 을(를) 불러왔습니다 (적 ${def.spawns.length}마리, 상자 ${def.chests.length}개).`);
@@ -840,6 +862,7 @@ export class Game {
     this.restart();
     this.spawner.clear();
     this.mode = 'intro';
+    this.refreshEquipment();
     this.paused = false;
     this.menu.hide();
     this.guide.hide();
@@ -906,6 +929,7 @@ export class Game {
     }
     this.restart();
     this.mode = 'menu';
+    this.refreshEquipment();
     if (this.introNext === 'newGame') {
       this.newGame();
       return;
@@ -1078,6 +1102,10 @@ export class Game {
   private tryInteract(): void {
     if (this.ended || this.paused || this.player.health.isDead || this.mode !== 'play') return;
     const p = this.player.position;
+    if (this.nearAnvil()) {
+      this.craftSword();
+      return;
+    }
     const chest = this.chests.nearest({ x: p.x, z: p.z });
     if (!chest) return;
     // 설정이 켜져 있으면 수학 문제를 먼저 풀어야 열린다 (게임은 멈춤)
@@ -1090,11 +1118,64 @@ export class Game {
     this.openChestNow(chest.x, chest.z);
   }
 
+  /** 검(근접 무기)을 하나라도 가졌는지 (장착 또는 가방) */
+  private hasSword(): boolean {
+    return this.equipment.equipped.melee !== null || this.equipment.inventory.some((it) => it.category === 'melee');
+  }
+
+  /** 모루 상호작용 거리 안인지 */
+  private nearAnvil(): boolean {
+    if (!this.anvil) return false;
+    const p = this.player.position;
+    return this.anvil.near({ x: p.x, z: p.z }, GameConfig.crafting.interactRange);
+  }
+
+  /** 출발 구역에 모루를 놓는다 (던전마다 하나, 바뀌면 옛것은 치운다) */
+  private placeAnvil(): void {
+    if (this.anvil) {
+      this.dungeon.removeCollisionBoxes([this.anvil.box]);
+      this.anvil.dispose();
+      this.anvil = null;
+    }
+    const start = this.dungeonDef.journey?.start ?? GameConfig.player.startPosition;
+    this.anvil = new Anvil(this.scene, anvilPosition(start, GameConfig.crafting.anvilOffset));
+    this.dungeon.addCollisionBoxes([this.anvil.box]);
+  }
+
+  /** 모루에서 검 만들기: 쇠 조각이 모자라면 안내만, 충분하면 기본 검을 만들어 바로 장착 */
+  private craftSword(): void {
+    const cost = GameConfig.crafting.swordCost;
+    const st = craftStatus(this.stats.scrap, cost, this.hasSword());
+    if (!st.prompt) return;
+    if (!st.canCraft) {
+      this.audio.play('ui');
+      this.hud.showBanner(`쇠 조각이 ${st.missing}개 모자라요 (${this.stats.scrap}/${cost}) — 적을 물리치거나 상자를 열어 모으자`, 2200);
+      return;
+    }
+    const tpl = findTemplate(SWORD_TEMPLATE_ID);
+    if (!tpl || !this.anvil) return;
+    this.stats.addScrap(-cost);
+    const at = new THREE.Vector3(this.anvil.pos.x, 1.2, this.anvil.pos.z);
+    if (!this.collectItem(createItem(tpl, 'common'), at, true)) {
+      this.stats.addScrap(cost);
+      this.hud.showBanner('가방이 가득 차 검을 만들 수 없어요', 2000);
+      return;
+    }
+    this.audio.play('levelup');
+    const lv = GameConfig.juice.levelUp;
+    this.effects.pillar(new THREE.Vector3(this.anvil.pos.x, 0, this.anvil.pos.z), lv.radius * 0.8, lv.height * 0.7, 1.1, 0xbffcf2);
+    this.effects.shockwave(new THREE.Vector3(this.anvil.pos.x, 0.1, this.anvil.pos.z), 3, 0.5, 0xbffcf2);
+    this.hud.showBanner('검을 만들었다! 이제 5단 베기를 쓸 수 있다', 2600);
+    if (this.settings.haptics) vibrate([30, 40, 60]);
+    this.markDirty();
+    Logger.info('모루에서 기본 검을 만들었습니다.');
+  }
+
   /** 상자 열기 실행 (문제를 맞혔거나 문제 설정이 꺼져 있을 때) */
   private openChestNow(x: number, z: number): void {
     const chest = this.chests.nearest({ x, z }, 0.5);
     if (!chest || !this.chests.open(chest)) return;
-    const drops = this.loot.dropChest({ x: chest.x, z: chest.z });
+    const drops = this.loot.dropChest({ x: chest.x, z: chest.z }, this.hasSword() ? 0 : GameConfig.crafting.chestScrapChance);
     this.audio.play('chest');
     if (this.settings.haptics) vibrate(25);
     this.effects.burst(new THREE.Vector3(chest.x, 1, chest.z), 0xffd23f, 16, 5);
@@ -1248,6 +1329,7 @@ export class Game {
     (this.aimRing.material as THREE.Material).dispose();
     this.beacon.dispose();
     this.playerRing.dispose();
+    this.anvil?.dispose();
     this.spawner.dispose();
     this.projectiles.dispose();
     this.loot.dispose();
@@ -1269,7 +1351,7 @@ export class Game {
   }
 
   /** 플레이어 옆에 아이템을 떨어뜨린다 (테스트·디버그용: 'xp' 큰 값 → 레벨 업 연출, 'equip' + 등급 → 희귀 장비 빛 기둥) */
-  debugSpawnDrop(kind: 'xp' | 'gold' | 'heal' | 'equip', amount = 1, rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' = 'rare', dx = 2, dz = 0): void {
+  debugSpawnDrop(kind: 'xp' | 'gold' | 'heal' | 'equip' | 'scrap', amount = 1, rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' = 'rare', dx = 2, dz = 0): void {
     const p = this.player.position;
     const at = { x: p.x + dx, z: p.z + dz };
     if (kind === 'equip') this.loot.spawn({ kind: 'equip', amount: 1, item: generateItemAtLeast(rarity) }, at);
@@ -1313,8 +1395,8 @@ export class Game {
    * 장비 획득 처리: 설정 '장비 자동 장착'이 켜져 있고 지금 것보다 좋으면 바로 장착(쓰던 것은 가방), 아니면 가방에.
    * 장착되면 외형·능력치를 바로 갱신한다. 가방이 가득 차 넣지 못하면 false
    */
-  private collectItem(item: ItemInstance, pos: THREE.Vector3): boolean {
-    const r = this.equipment.pickup(item, this.settings.autoEquip);
+  private collectItem(item: ItemInstance, pos: THREE.Vector3, forceEquip = false): boolean {
+    const r = this.equipment.pickup(item, this.settings.autoEquip || forceEquip);
     if (!r.ok) return false;
     this.audio.play('equip');
     this.markDirty();
@@ -1339,7 +1421,8 @@ export class Game {
     const rarity = (it: ItemInstance) => GameConfig.equipment.rarities[it.rarity].color;
     const weapon = (kind: 'melee' | 'ranged'): EquipmentLooks['melee'] => {
       const it = eq[kind];
-      if (!it) return null;
+      // 근접 무기가 없으면 맨주먹(기본 검도 숨김). 인트로 연출에서는 검을 든 모습 그대로
+      if (!it) return kind === 'melee' && this.mode !== 'intro' ? { look: 'fist', color: '#ffffff', rarityColor: '#ffffff' } : null;
       const st = weaponStyleFor(kind, it);
       return { look: st.look, color: it.color ?? (kind === 'melee' ? GameConfig.juice.slashColor : GameConfig.combat.ranged.color), rarityColor: rarity(it) };
     };
@@ -1430,6 +1513,9 @@ export class Game {
       attacks: this.combat.attacks,
       combo: this.combat.comboStep,
       shocks: this.combat.shocks,
+      scrap: this.stats.scrap,
+      hasSword: this.hasSword(),
+      anvil: this.anvil ? { x: this.anvil.pos.x, z: this.anvil.pos.z } : null,
       enemyPool: this.spawner.poolSize,
       prewarm: { ms: this.prewarmMs, made: this.prewarmCount },
       lastSteps: this.lastSteps,
@@ -1570,6 +1656,14 @@ export class Game {
       this.stats.addGold(drop.amount);
       this.markDirty();
       this.effects.burst(pos, 0xffd23f, 4, 2);
+    } else if (drop.kind === 'scrap') {
+      const cost = GameConfig.crafting.swordCost;
+      this.audio.play('pickup', 0.06);
+      this.stats.addScrap(drop.amount);
+      this.markDirty();
+      this.effects.burst(pos, 0xb0b8c4, 5, 3);
+      this.damageNumbers.showText(pos, `쇠 조각 ${this.stats.scrap}/${cost}`, '#dfe6ee');
+      if (this.stats.scrap >= cost && !this.hasSword()) this.hud.showBanner('쇠 조각이 모였다! 출발 구역의 모루에서 검을 만들자', 2600);
     } else if (drop.kind === 'equip') {
       if (!drop.item) return;
       if (!this.collectItem(drop.item, pos)) {
@@ -1905,9 +1999,17 @@ export class Game {
     this.updateMortars(dt);
     this.chests.update(dt);
     const nearChest = !this.ended && this.chests.nearest({ x: p.x, z: p.z }) !== null;
-    this.currentPrompt = nearChest ? `${GameConfig.controls.interact[0].replace('Key', '')} 보물 상자 열기` : '';
+    const nearAnvil = !this.ended && this.nearAnvil();
+    const key = GameConfig.controls.interact[0].replace('Key', '');
+    this.currentPrompt = nearAnvil ? (craftStatus(this.stats.scrap, GameConfig.crafting.swordCost, this.hasSword(), key).prompt ?? '') : nearChest ? `${key} 보물 상자 열기` : '';
     this.hud.setPrompt(this.currentPrompt);
-    this.touch.setInteract(nearChest);
+    this.touch.setInteract(nearChest || (nearAnvil && this.currentPrompt !== ''), nearAnvil && this.currentPrompt !== '' ? '만들기' : '열기');
+    this.anvil?.update(dt, nearAnvil && this.currentPrompt !== '');
+    this.hud.setScrap(this.stats.scrap, GameConfig.crafting.swordCost, !this.hasSword());
+    if (this.craftHintTimer > 0) {
+      this.craftHintTimer -= dt;
+      if (this.craftHintTimer <= 0 && !this.hasSword()) this.hud.showBanner(`검이 없다! 쇠 조각 ${GameConfig.crafting.swordCost}개를 모아 출발 구역의 모루에서 검을 만들자`, 3200);
+    }
     this.touch.setDodgeCooldown(this.controller.dashCooldownRatio);
     // 자동 조준 표시: 터치 조작 중 겨누는 적 발밑에 고리
     const aim = this.settings.touchControls && !this.ended ? this.nearestEnemyPoint(GameConfig.combat.autoAimRange) : null;

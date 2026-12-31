@@ -124,12 +124,14 @@ hero-x/
 │  │  ├─ LootSystem.ts     바닥 아이템 생성·끌림·획득, 희귀 이상 장비엔 등급 색 빛 기둥·고리 (효과 적용은 Game.onCollect)
 │  │  ├─ ItemDatabase.ts   장비 템플릿 16종(style/look/color 포함), 등급 적용 생성, 무작위 생성 (테스트 대상)
 │  │  ├─ weaponStyle.ts    장착 무기 → 공격 방식(GameConfig.combat.weaponStyles) 해석, 콤보 구성·꼬리표 (순수 함수, 테스트 대상)
-│  │  └─ EquipmentSystem.ts 가방·슬롯 장착/해제, 주웠을 때 자동 장착(pickup·score), 능력치 합산, 방어력 계산 (테스트 대상)
+│  │  ├─ EquipmentSystem.ts 가방·슬롯 장착/해제, 주웠을 때 자동 장착(pickup·score), 능력치 합산, 방어력 계산 (테스트 대상)
+│  │  └─ crafting.ts        검 만들기 계산: craftStatus(안내 문구·부족 수)·scrapDropMode(쇠 조각 드롭/운 보정)·anvilPosition (순수 함수, 테스트 대상)
 │  ├─ dungeon/
 │  │  ├─ journey.ts        ★ 여정형 던전 정의(구역·통로·문)와 계산: 격자 래스터화 → 울타리 벽 상자, BFS 연결 검증, 구역 판정 (순수 함수, 테스트 대상)
 │  │  ├─ ZoneSystem.ts     여정 진행기: 구역 진입 → 적 등장(enter 파도), 절반 이하 → 증원(half 파도), 전멸 → 클리어·문 열림, 보스 구역 → 보스 등장, 목표·진행도·빛 기둥 위치 (테스트 대상)
 │  │  ├─ DungeonScene.ts   던전 정의로 바닥·조명·벽·장애물 생성 (CollisionWorld 구현, 직사각형 범위, 여정 울타리 InstancedMesh + 테마 표면 재질 wallMaterial·벽 위 장식 buildWallTops, 종류별 장애물 모델 makeObstacle, 문 openGate, 외부 충돌 상자 추가/제거)
 │  │  ├─ Chest.ts          보물 상자 배치·근접 판정·열기 연출 (보상은 loot.rollChestLoot)
+│  │  ├─ Anvil.ts          모루(검 만드는 자리): 출발 구역에 하나, 외형·거리 판정·충돌 상자·불씨 표시만 (판단·보상은 Game.craftSword)
 │  │  ├─ decorLayout.ts    장식 배치 계산 (결정적 난수, 금지 영역 회피) + 여정 구역 테마 소품 배치 planZoneProps/ZONE_PROPS (테스트 대상)
 │  │  └─ Decor.ts          장식 소품·구역 테마 소품(횃불·모닥불 불꽃 일렁임 등)·인스턴싱 풀(바람 셰이더)·입자·경고등 (화질별 개수)
 │  ├─ ui/
@@ -235,6 +237,7 @@ hero-x/
 - 방어력은 `Game.damagePlayer` 에서 `applyDefense` 로, 체력 보너스는 `Game.applyStats`, 속도 보너스는 `PlayerController` 의 배율 함수로 적용된다. 새 능력치를 추가하면 이 세 곳을 확인한다.
 - 새 장비 → `ItemDatabase.ts` 의 `ITEM_TEMPLATES` 에 항목 추가 (분류 melee/ranged/armor/trinket, 일반 등급 기준 수치). 무기는 `style`(`GameConfig.combat.weaponStyles` 키, 근접은 melee·원거리는 ranged 설정이 있는 것), 방어구는 `look`(vest/plate/suit/cloak), 외형 색 `color` 를 적는다. `tests/weaponStyle.test.ts` 가 확인.
 - 무기 공격 방식: `combat.weaponStyles.<키>` 에 `look`(손에 보일 외형) + `melee{steps, window, cooldownMul}`(콤보 단계 전체) 또는 `ranged{count, spreadDegrees, speedMul, radiusMul, cooldownMul, lifetimeMul, knockbackMul, pierce, color}`. `CombatSystem` 은 `getWeaponStyle(kind)`(Game 이 `weaponStyleFor(kind, equipped[kind])` 로 넘김)만 보고 `meleeComboFor` 로 콤보를 고른다. 'sword'·'blaster' 는 무기가 없을 때의 기본이며 `sword.melee.steps` 는 `combat.melee.combo.steps` 와 같은 값이어야 한다(테스트). 새 외형(`WeaponLook`)을 추가하면 `EquipmentVisuals.buildWeaponModel` 에 분기를 더한다.
+- **검 만들기(처음엔 검 없음)**: 새 게임은 근접 무기 없이 시작한다. 무기가 없으면 `weaponStyleFor('melee', null)` 이 `weaponStyles.fist`(맨주먹 3단, 외형 `look: 'fist'` = 빈 그룹 → 기본 검도 숨김)를 돌려준다(`DEFAULT_STYLE.melee='fist'`, 아이템은 있는데 style 이 없으면 `ITEM_FALLBACK_STYLE`). 인트로 연출 중에는 `refreshEquipment`·전투 방식 getter 가 검으로 되돌린다(`mode === 'intro'`). 쇠 조각(`Drop.kind 'scrap'`, `PlayerStats.scrap`, 저장 `stats.scrap`)은 `hasSword()`(장착 또는 가방에 근접 무기)가 false 일 때만 떨어지고(`scrapDropMode`: `loot.scrapChance`, `scrapPity` 번 연속 실패면 force; 상자는 `crafting.chestScrapChance`), 출발 구역의 모루(`Anvil`, `placeAnvil` — `journey.start + crafting.anvilOffset`, `loadDungeon`·생성자에서 놓고 충돌 상자 등록)에서 `tryInteract` → `craftSword` 가 `swordCost` 개를 빼고 `sword_basic` 일반을 만들어 `collectItem(item, pos, forceEquip=true)` 로 바로 장착한다. HUD 는 `setScrap`(검이 생기면 숨김), 안내 문구는 `craftStatus().prompt`, 입장 2.4초 뒤 배너(`craftHintTimer`). 저장 v3: v2 저장에 진행이 있고 근접 무기가 없으면 기본 검을 쥐여 준다(`migrateSaveData`). 테스트 `tests/crafting.test.ts`(맨주먹·안내·드롭·모루 자리가 모든 여정 던전 출발 구역 안), 브라우저 `smoke48.cjs`(`getDebugState().scrap/hasSword/anvil`, `debugSpawnDrop('scrap')`).
 - 장비 자동 장착: `Game.collectItem(item, pos)` 한 곳이 `equipment.pickup(item, settings.autoEquip)` → 효과·배너·`applyStats`·`refreshEquipment`. 점수는 `EquipmentSystem.score`(가중치 `equipment.autoEquipWeights`). 장비가 바뀌는 모든 경로(획득, 장비 화면 `onChange`, 저장 불러오기, 새 게임)는 `refreshEquipment()` 를 불러 외형을 맞춘다. 테스트는 `__heroX.debugGiveItem('axe_heavy','rare')` + `getDebugState().equipment.styles/gear`(스크래치 `smoke36.cjs`).
 - 장비 외형 붙이는 자리: `.glb` 플레이어는 `buildPartRig` 가 돌려주는 `attach`(`swordArm/otherArm/body/weaponHold/armLength/torsoBox`). 원래 무기 메시는 리그가 `weaponHold` 그룹으로 분리해 두므로(메시 합치기 때 팔과 안 섞임) 교체 무기를 들면 숨길 수 있다. 무기 그룹은 손(관절 기준 (0, -팔길이×0.95, 0))이 원점이고 +Z 로 뻗는다. 임시 모델은 `armR.elbow`/`armL.elbow`/`torso`. 모델을 바꿔도 `Player.setModel` 이 마지막 외형을 다시 입힌다.
 - 투사체는 `SWEEP_STEP`(0.35) 이하로 나눠 움직이며 충돌을 본다(빠른 탄 터널링 방지). 관통은 `ProjectileSpec.pierce`.
@@ -277,6 +280,6 @@ hero-x/
 6. 콘텐츠 확장 ✅ (v0.6.0-a.1 던전 3개·던전 선택·새 적·새 장비 / v0.6.1 모바일 / v0.6.2 보스별 패턴·외형)
 7. 품질 개선 ✅ (v0.7.0-a.1 효과음·음악 / v0.7.0-b.1 얼굴 사진·glb 교체 구조 / v1.0.0 자동 화질·오류 처리·문서)
 8. 2차 개선(`docs/2차개선-분석과-계획.md`) — 1 빠른 개선 ✅ v1.8.0 / 2 모바일 UI ✅ v1.8.1 / 3 여정형 첫 던전 ✅ v1.9.0 / 4 그래픽 고도화 ✅ v1.10.0 / 5 다른 던전 확장(동굴·요새 여정형, 로봇 공장 테마) ✅ v1.11.0 / 적 10종 ✅ v1.12.0 / 메시 합치기 ✅ v1.13.0 / 네 번째 던전 얼음 봉우리 ✅ v1.14.0 / 소품 합치기·구역 음악 분위기 ✅ v1.15.0 / 벽·장애물 그래픽 ✅ v1.16.0 / 보스 등장 팝업 ✅ v1.17.0 / 앱처럼 설치(PWA) ✅ v1.18.0 / 근접 3단 콤보·원거리 연출 ✅ v1.19.0 / 장비 자동 장착·무기별 공격 방식·장비 외형 ✅ v1.20.0
-9. 캐릭터 리뉴얼·애니메이션 개선(지시서 2차): 1~3 분석·모델 확보(KayKit CC0)·교체 호환 ✅ v1.21.0 / 둥근 복셀 아들 캐릭터로 교체 ✅ v1.22.0 / 매끈한 카툰 치비(코드 모델) ✅ v1.23.0 / 코드 모델 고급화(머리카락 결·네모 안경·후드 코트·질감) ✅ v1.24.0 / 적·보스 전체 매끈한 스타일 ✅ v1.25.0 / 넓은 화면 시야 좁히기·가로 전용 ✅ v1.26.0 / 4~5 애니메이션 상태·공격 동기화 ✅ v1.27.0 / 6~7 이동 가속·감속·회전·카메라 앞보기 ✅ v1.28.0 / 8~9 모바일·로딩 표시 + ② 툰 외곽선·림 라이트 ✅ v1.29.0 / 목표 바닥 원·발밑 위치 고리 ✅ v1.30.0 / 머리카락 정리·5연격·마무리 감전(번개) ✅ v1.31.0 / 코드 모델 부품 합치기(끊김 개선) ✅ v1.31.1 / 적 모델 미리 만들기·셰이더 미리 컴파일·단계 상한 ✅ v1.31.2
+9. 캐릭터 리뉴얼·애니메이션 개선(지시서 2차): 1~3 분석·모델 확보(KayKit CC0)·교체 호환 ✅ v1.21.0 / 둥근 복셀 아들 캐릭터로 교체 ✅ v1.22.0 / 매끈한 카툰 치비(코드 모델) ✅ v1.23.0 / 코드 모델 고급화(머리카락 결·네모 안경·후드 코트·질감) ✅ v1.24.0 / 적·보스 전체 매끈한 스타일 ✅ v1.25.0 / 넓은 화면 시야 좁히기·가로 전용 ✅ v1.26.0 / 4~5 애니메이션 상태·공격 동기화 ✅ v1.27.0 / 6~7 이동 가속·감속·회전·카메라 앞보기 ✅ v1.28.0 / 8~9 모바일·로딩 표시 + ② 툰 외곽선·림 라이트 ✅ v1.29.0 / 목표 바닥 원·발밑 위치 고리 ✅ v1.30.0 / 머리카락 정리·5연격·마무리 감전(번개) ✅ v1.31.0 / 코드 모델 부품 합치기(끊김 개선) ✅ v1.31.1 / 적 모델 미리 만들기·셰이더 미리 컴파일·단계 상한 ✅ v1.31.2 / 검 만들기(맨주먹 시작·쇠 조각·모루)·걷기·베기 동작 강조 ✅ v1.32.0
 
 각 단계는 완료 기준을 만족하고 기존 기능이 정상일 때만 다음 단계로 넘어간다.

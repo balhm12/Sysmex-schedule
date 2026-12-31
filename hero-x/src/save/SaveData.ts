@@ -12,7 +12,7 @@ import { DUNGEONS } from '../game/DungeonDefs';
  * - 장비는 '원형 id + 등급'만 저장하고 불러올 때 다시 만든다. 밸런스(GameConfig)를 바꿔도 저장 데이터가 깨지지 않는다.
  * - 형식이 바뀌면 SAVE_VERSION 을 올리고 migrateSaveData 에 변환을 추가한다.
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** 저장된 장비 한 개 */
 export interface SavedItem {
@@ -41,7 +41,7 @@ export interface SaveData {
   /** 저장 당시 게임 버전 (참고용) */
   gameVersion: string;
   difficulty: DifficultyLevel;
-  stats: { level: number; xp: number; gold: number };
+  stats: { level: number; xp: number; gold: number; scrap: number };
   equipment: { inventory: SavedItem[]; equipped: Record<EquipSlot, SavedItem | null> };
   records: SaveRecords;
 }
@@ -88,7 +88,7 @@ export function serializeSave(input: { stats: PlayerStats; equipment: EquipmentS
     savedAt: (input.now ?? new Date()).toISOString(),
     gameVersion: GameConfig.meta.version,
     difficulty: input.difficulty,
-    stats: { level: input.stats.level, xp: input.stats.xp, gold: input.stats.gold },
+    stats: { level: input.stats.level, xp: input.stats.xp, gold: input.stats.gold, scrap: input.stats.scrap },
     equipment: { inventory: input.equipment.inventory.map(toSavedItem), equipped },
     records: cloneRecords(input.records),
   };
@@ -128,6 +128,7 @@ export function validateSaveData(raw: unknown): ValidateResult {
     level,
     xp: clampInt(migrated.stats.xp, 0, xpCap, 0),
     gold: clampInt(migrated.stats.gold, 0, 999_999_999, 0),
+    scrap: clampInt(migrated.stats.scrap, 0, 9999, 0),
   };
   if (stats.level !== migrated.stats.level || stats.xp !== migrated.stats.xp || stats.gold !== migrated.stats.gold) warnings.push('성장 수치가 범위를 벗어나 보정했습니다.');
 
@@ -209,6 +210,21 @@ export function migrateSaveData(raw: Record<string, unknown>, version: number): 
     r.dungeonClears = clears > 0 ? { [DUNGEONS[0].id]: clears } : {};
     data.records = r;
   }
+  if (version < 3 && isRecord(data.equipment)) {
+    // v2 → v3: 처음부터 검이 있던 시절의 저장. 진행이 있는데 근접 무기가 없으면(기본 검을 쓰고 있었음) 기본 검을 쥐여 준다.
+    // 새 게임은 맨주먹으로 시작해 쇠 조각을 모아 만든다. stats.scrap 은 0 으로 둔다 (equipment 가 없는 깨진 저장은 건드리지 않아 invalid 로 남는다)
+    const eq = { ...data.equipment };
+    const equipped = isRecord(eq.equipped) ? { ...eq.equipped } : {};
+    const st = isRecord(data.stats) ? data.stats : {};
+    const rec = isRecord(data.records) ? data.records : {};
+    const inv = Array.isArray(eq.inventory) ? eq.inventory : [];
+    const progressed = (typeof st.level === 'number' && st.level > 1) || (typeof st.gold === 'number' && st.gold > 0) || (typeof rec.clears === 'number' && rec.clears > 0) || inv.length > 0;
+    if (progressed && !equipped.melee) {
+      equipped.melee = { templateId: 'sword_basic', rarity: 'common' };
+      eq.equipped = equipped;
+      data.equipment = eq;
+    }
+  }
   return data;
 }
 
@@ -218,6 +234,7 @@ export function applySaveData(data: SaveData, target: { stats: PlayerStats; equi
   target.stats.level = data.stats.level;
   target.stats.xp = data.stats.xp;
   target.stats.gold = data.stats.gold;
+  target.stats.scrap = data.stats.scrap;
   target.equipment.reset();
   for (const saved of data.equipment.inventory) {
     const t = findTemplate(saved.templateId);
@@ -234,5 +251,5 @@ export function applySaveData(data: SaveData, target: { stats: PlayerStats; equi
 export function hasProgress(data: SaveData): boolean {
   const s = data.stats;
   const eq = data.equipment;
-  return s.level > 1 || s.xp > 0 || s.gold > 0 || eq.inventory.length > 0 || EQUIP_SLOTS.some((slot) => eq.equipped[slot] !== null) || data.records.clears > 0 || data.records.deaths > 0;
+  return s.level > 1 || s.xp > 0 || s.gold > 0 || s.scrap > 0 || eq.inventory.length > 0 || EQUIP_SLOTS.some((slot) => eq.equipped[slot] !== null) || data.records.clears > 0 || data.records.deaths > 0;
 }

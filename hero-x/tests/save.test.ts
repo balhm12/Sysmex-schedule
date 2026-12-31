@@ -117,6 +117,20 @@ describe('저장 데이터 (SaveData)', () => {
     }
   });
 
+  it('v2 저장(처음부터 검이 있던 시절): 진행이 있는데 근접 무기가 없으면 기본 검을 쥐여 주고, 빈 저장은 맨주먹 그대로', () => {
+    const v2 = { version: 2, savedAt: '2026-10-01T00:00:00.000Z', gameVersion: '1.31.0', difficulty: 'normal', stats: { level: 5, xp: 10, gold: 100 }, equipment: { inventory: [], equipped: {} }, records: { clears: 1, deaths: 0, totalKills: 10, bestScore: 100, dungeonClears: { forest: 1 } } };
+    const r = validateSaveData(v2);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.version).toBe(SAVE_VERSION);
+    expect(r.data.equipment.equipped.melee?.templateId).toBe('sword_basic');
+    expect(r.data.stats.scrap).toBe(0);
+    const fresh = validateSaveData({ ...v2, stats: { level: 1, xp: 0, gold: 0 }, records: { clears: 0, deaths: 0, totalKills: 0, bestScore: 0, dungeonClears: {} } });
+    expect(fresh.ok && fresh.data.equipment.equipped.melee).toBeNull();
+    const armed = validateSaveData({ ...v2, equipment: { inventory: [], equipped: { melee: { templateId: 'axe_heavy', rarity: 'rare' } } } });
+    expect(armed.ok && armed.data.equipment.equipped.melee?.templateId).toBe('axe_heavy');
+  });
+
   it('처음 상태 그대로면 진행이 없다고 본다', () => {
     const fresh = serializeSave({ stats: new PlayerStats(), equipment: new EquipmentSystem(), difficulty: 'easy', records: EMPTY_RECORDS });
     expect(hasProgress(fresh)).toBe(false);

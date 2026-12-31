@@ -182,8 +182,13 @@ export class TouchControls {
   }
 
   /** 상호작용 버튼 표시 (상자 근처일 때만) */
-  setInteract(visible: boolean): void {
+  /** 상호작용 버튼 보이기. label 은 버튼 글자(상자 '열기', 모루 '만들기') */
+  setInteract(visible: boolean, label = '열기'): void {
     this.interactBtn.hidden = !visible;
+    if (visible && this.interactBtn.textContent !== label) {
+      this.interactBtn.textContent = label;
+      this.interactBtn.setAttribute('aria-label', label === '열기' ? '상자 열기' : '검 만들기');
+    }
   }
 
   show(): void {

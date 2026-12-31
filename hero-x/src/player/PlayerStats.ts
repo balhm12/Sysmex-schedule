@@ -9,6 +9,8 @@ export class PlayerStats {
   level = 1;
   xp = 0;
   gold = 0;
+  /** 쇠 조각(검 재료) 수 */
+  scrap = 0;
 
   /** 다음 레벨까지 필요한 경험치 (레벨이 오를수록 증가) */
   get xpToNext(): number {
@@ -50,5 +52,10 @@ export class PlayerStats {
     this.level = 1;
     this.xp = 0;
     this.gold = 0;
+    this.scrap = 0;
+  }
+
+  addScrap(n: number): void {
+    this.scrap = Math.max(0, Math.min(9999, this.scrap + n));
   }
 }

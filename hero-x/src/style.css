@@ -224,6 +224,7 @@ body {
 }
 .hud-stats > div {
   word-break: keep-all; /* '얼음 봉우리' 같은 던전 이름이 글자 중간에서 끊기지 않게 */
+  white-space: nowrap; /* 칸이 좁아져도 '상자 0 / 3' 이 두 줄로 꺾이지 않게 */
 }
 .hud-stats b {
   font-size: 18px;

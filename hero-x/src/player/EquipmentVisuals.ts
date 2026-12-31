@@ -42,6 +42,9 @@ export function buildWeaponModel(e: EquipmentLook, unit: number): THREE.Group {
   const edge = glow(e.color, 1.8);
   const gem = glow(e.rarityColor, 2.0);
   switch (e.look) {
+    case 'fist':
+      // 맨주먹: 손에 아무것도 없다 (기본 검도 숨긴다)
+      return g;
     case 'sword': {
       box(g, 0.1 * u, 0.1 * u, 0.5 * u, grip, 0, 0, 0.05 * u);
       box(g, 0.42 * u, 0.1 * u, 0.1 * u, dark, 0, 0, 0.32 * u);
